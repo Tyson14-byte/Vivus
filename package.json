@@ -1,0 +1,46 @@
+{
+  "name": "vivus",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Vivus — a voice-first Hindi/Haryana companion for correcting a wrongly recorded 'deceased' status and tracking a pension until it restarts.",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "next build && playwright test",
+    "test:e2e:only": "playwright test",
+    "admin:create": "tsx scripts/create-admin.ts",
+    "check": "npm run lint && npm run typecheck && npm run test && npm run build"
+  },
+  "dependencies": {
+    "@fontsource/mukta": "^5.3.1",
+    "@fontsource/tiro-devanagari-hindi": "^5.3.1",
+    "gsap": "3.15.1",
+    "lottie-web": "5.13.0",
+    "lucide-react": "^1.96.0",
+    "motion": "12.43.0",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "three": "0.188.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/turbopack": "4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/three": "0.188.0",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.3",
+    "tailwindcss": "4.3.5",
+    "tsx": "^4.23.16",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  }
+}

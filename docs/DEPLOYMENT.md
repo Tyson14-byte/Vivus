@@ -1,0 +1,278 @@
+# Deployment guide
+
+This guide takes Vivus from the local build to a public HTTPS site. Nothing here has been executed against real credentials in this workspace — no domain, Cloudflare zone, GA4 property, Search Console property, support inbox or Sarvam key was available. Commands and settings below are written so they can be followed step by step.
+
+---
+
+## 1. What you need
+
+| Item | Notes |
+| --- | --- |
+| Linux server or container host | 1 small instance is enough for the pilot (single instance — see §9) |
+| Node.js **22.5+** (24 LTS or newer recommended) | `node:sqlite` is built in; no native compile step |
+| A persistent disk | SQLite database + `-wal`/`-shm` files |
+| Domain + Cloudflare account | Proxy ON for HTTPS, HSTS is sent by the app |
+| Optional: Cloudflare Turnstile keys | Contact form spam protection |
+| Optional: GA4 measurement ID | Loads only after consent |
+| Optional: Search Console property | For sitemap submission and indexing |
+| Optional: a monitored support inbox | Shown only if configured |
+| Optional: Sarvam AI API key | Server-side STT / TTS / story structuring |
+
+> Keep `devDependencies` installed on the server: `next build` needs TypeScript/ESLint, and `npm run admin:create` runs through `tsx`. Alternatively run `admin:create` on a machine that has them and copy the SQLite file (do not do this while the server is running; see §7).
+
+---
+
+## 2. Environment variables
+
+Create `.env.production` (or set these in your process manager / host panel). Next.js inlines `NEXT_PUBLIC_*` values **at build time**, so set them before `npm run build` and rebuild whenever they change.
+
+| Variable | Required | Value in production |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SITE_URL` | Yes | `https://your-real-domain.example` (no trailing slash). Canonicals, sitemap, robots, OG URLs and JSON-LD use it. |
+| `APP_SECRET` | Yes | `openssl rand -hex 32` — 32+ random bytes. Rotating it invalidates only in-flight contact-form tokens. |
+| `VIVUS_DB_PATH` | Yes | e.g. `/var/lib/vivus/vivus.db` on the persistent disk. |
+| `TRUST_PROXY_HEADERS` | Yes behind a proxy | `1` only when a trusted proxy (Cloudflare/nginx/Caddy) overwrites `CF-Connecting-IP` or `X-Forwarded-For`. Without it all visitors share one rate-limit bucket. |
+| `NEXT_PUBLIC_GA_ID` | Optional | `G-XXXXXXXXXX`. Analytics loads only after the visitor opts in. |
+| `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | Optional | HTML-tag token from Search Console; DNS TXT verification is preferred and needs no env var. |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Optional | Both from the same Turnstile widget. Server-side verification runs only when the secret is present. |
+| `TURNSTILE_EXPECTED_HOSTNAME` | Recommended with Turnstile | e.g. `vivus.example` — checked against the `hostname` in Cloudflare's `siteverify` response. |
+| `NEXT_PUBLIC_SUPPORT_EMAIL` | Optional | A real, monitored inbox. Leave unset rather than showing a placeholder. |
+| `SARVAM_API_KEY` | Optional | Server-side only. Without it the app uses browser voice + local text parsing. |
+| `SARVAM_TTS_SPEAKER` | Optional | Default `shubh_enhi_ads`. |
+| `SARVAM_API_BASE` | No | Leave unset (fixed to `https://api.sarvam.ai`). Override only for a trusted egress proxy. |
+
+Never commit `.env*` files. Never prefix a secret with `NEXT_PUBLIC_`.
+
+---
+
+## 3. Build and start
+
+```bash
+# on the server, from the project directory
+npm ci
+npm run check        # lint + typecheck + 93 unit tests + production build
+npm run start -- -H 127.0.0.1 -p 3000
+```
+
+- Bind `next start` to `127.0.0.1` so only the reverse proxy is reachable from the internet.
+- Serve exclusively over HTTPS. The app sends HSTS (`max-age=63072000; includeSubDomains; preload`) on every response, so enable TLS before exposing the domain.
+- `npm run build` output should show all routes as expected: every public page in Hindi (`/`, `/kaise-kam-karta-hai`, `/suraksha`, `/madad`, `/privacy`, `/case`) and English (`/en`, `/en/kaise-kam-karta-hai`, `/en/suraksha`, `/en/madad`, `/en/privacy`, `/en/case`) is static with a daily revalidate (12 pages), `/admin` is static noindex, API routes are dynamic, and no build-time errors should appear.
+
+### systemd unit example
+
+```ini
+# /etc/systemd/system/vivus.service
+[Unit]
+Description=Vivus (Next.js)
+After=network.target
+
+[Service]
+Type=simple
+User=vivus
+Group=vivus
+WorkingDirectory=/opt/vivus
+EnvironmentFile=/opt/vivus/.env.production
+ExecStart=/usr/bin/env npm run start -- -H 127.0.0.1 -p 3000
+Restart=always
+RestartSec=3
+# hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/vivus
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Set `VIVUS_DB_PATH=/var/lib/vivus/vivus.db` and make `/var/lib/vivus` writable by `vivus`.
+
+---
+
+## 4. Reverse proxy, HTTPS and Cloudflare
+
+### Option A — Cloudflare proxy in front of nginx
+
+1. Put the domain on Cloudflare (proxied, orange cloud) and set SSL/TLS mode to **Full (strict)**.
+2. Install a Cloudflare Origin Certificate (or Let’s Encrypt) on nginx.
+3. nginx terminates TLS and forwards to `127.0.0.1:3000`, overwriting forwarded headers.
+
+```nginx
+server {
+    listen 443 ssl http2;
+    server_name your-real-domain.example;
+
+    ssl_certificate     /etc/ssl/certs/vivus-origin.pem;
+    ssl_certificate_key /etc/ssl/private/vivus-origin.key;
+
+    # Do not log query strings or request bodies; default access logs are fine.
+    client_max_body_size 12m;   # /api/ai/transcribe allows up to 8 MB audio + multipart overhead
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        # The app trusts CF-Connecting-IP first; nginx overwrites X-Forwarded-For too.
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+    }
+}
+
+server {
+    listen 80;
+    server_name your-real-domain.example;
+    return 301 https://$host$request_uri;
+}
+```
+
+Set `TRUST_PROXY_HEADERS=1`. **Only** do this when the app’s port is unreachable except through this proxy; otherwise visitors could spoof `X-Forwarded-For` to bypass rate limits.
+
+### Option B — Cloudflare Tunnel
+
+Run `cloudflared tunnel` on the host pointing at `http://127.0.0.1:3000`. Cloudflare overwrites `CF-Connecting-IP`; set `TRUST_PROXY_HEADERS=1`.
+
+### Cloudflare dashboard checklist
+
+| Setting | Value |
+| --- | --- |
+| SSL/TLS | Full (strict); Always Use HTTPS ON; Automatic HTTPS Rewrites ON; HSTS is already sent by the app (avoid double HSTS conflicts) |
+| Speed → Optimization | Leave Rocket Loader **OFF** (it rewrites scripts and conflicts with the strict CSP); Brotli ON is fine |
+| Caching | Do not cache `/admin`, `/api/*`, or HTML containing dynamic state; static `/_next/static/*` and `/og-image.png` are fine |
+| WAF → Custom rules / Rate limiting | Add edge rate limits for `/api/contact` (e.g. 10 requests / 10 min / IP), `/api/contact/token` (e.g. 30 / 10 min), `/api/admin/login` (e.g. 10 / 15 min), `/api/ai/transcribe`, `/api/ai/speak`, `/api/ai/structure`. The app also enforces its own limits in SQLite. |
+| Security → Bots | Bot Fight Mode may be enabled; it does not break Turnstile |
+| Scrape Shield → Email Address Obfuscation | Either value is fine; the only public email is the configured support address |
+
+### Turnstile
+
+1. Cloudflare dashboard → Turnstile → Add widget for the production hostname.
+2. Put the **site key** in `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and the **secret key** in `TURNSTILE_SECRET_KEY`; set `TURNSTILE_EXPECTED_HOSTNAME` to the hostname.
+3. Rebuild (site key is inlined at build time) and restart.
+4. Verify: the widget appears in the contact form; submitting without completing it returns a Hindi “सुरक्षा जाँच” message. The server calls `siteverify` and checks the returned hostname.
+5. If the keys are absent, Turnstile is skipped and the signed timing token (minimum 1.5 s, maximum 2 h), honeypot, same-origin check and 5/hour/IP limit still apply. Do not run a public launch without Turnstile plus the Cloudflare edge limits.
+
+---
+
+## 5. Google Analytics 4 and cookie consent
+
+1. Create a GA4 web data stream and copy the measurement ID (`G-…`).
+2. Set `NEXT_PUBLIC_GA_ID`, rebuild, restart.
+3. Behaviour to verify: on first visit **no** request is made to `googletagmanager.com` or `google-analytics.com`; the cookie notice offers “सिर्फ़ ज़रूरी” and “एनालिटिक्स की अनुमति”. Only after the visitor allows analytics is `gtag.js` injected (`anonymize_ip: true`). Revoking consent sets `ga-disable-<ID>` to `true` and reloads no scripts.
+4. The footer button (“कुकी पसंद”) reopens preferences. The consent choice is stored in `localStorage` under `vivus.cookieConsent.v1`, not in a cookie.
+5. Update `/privacy` if your legal review requires a different retention statement or a cookie table. The page currently explains essential storage, the consent-gated analytics, and that the case never leaves the device.
+
+> GA4 is optional. Leaving `NEXT_PUBLIC_GA_ID` empty means no Google script is ever loaded, and the banner says only essential storage is used. If you use another analytics tool or Cloudflare Web Analytics, add its origins to the CSP in `next.config.ts` and gate it the same way.
+
+---
+
+## 6. Search Console, sitemap and social previews
+
+1. Add the domain property in Google Search Console. DNS TXT verification is recommended and needs no rebuild. If you prefer the HTML tag, set `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` before building.
+2. After deploy, submit `https://your-real-domain.example/sitemap.xml`. It lists the 12 public URLs — six Hindi pages (`/`, `/kaise-kam-karta-hai`, `/suraksha`, `/madad`, `/privacy`, `/case`) and their six English counterparts under `/en/...` (including `/en/case`) — with `lastmod` taken from `LAST_REVIEWED_ISO` in `src/lib/site.ts` (update that date when content materially changes and rebuild). Every bilingual pair, including `/case` ↔ `/en/case`, also emits `hreflang` alternates (`hi-IN`, `en-IN`, `x-default` → Hindi) and a self-referencing canonical. A single domain property in Search Console covers both languages.
+3. `robots.txt` allows the public pages (Hindi and `/en/...`) and disallows `/admin`, `/admin/` and `/api/`; check that it references the production host.
+4. Preview the social card: `https://your-real-domain.example/og-image.png` (1200×630). It is generated by `node scripts/generate-assets.mjs`. The artwork is Hindi-only; the English pages (including `/en/case`) still share this image, with `og:locale=en_IN` and English title/description.
+5. All metadata derives from `NEXT_PUBLIC_SITE_URL`, so ensure it is `https://` with no trailing slash and **rebuild** after changing it — canonicals, `hreflang`, sitemap, robots, OG URLs and JSON-LD are baked into the static pages at build time.
+6. Run Lighthouse on `/`, `/en`, `/case` and `/en/case` over HTTPS. Fonts are self-hosted with `font-display: swap`; images are static compressed assets.
+7. Optional: have a Hindi/English editor proofread the public copy and the English case app (especially the English privacy policy and the English application-letter template), and add a professional English OG image if you want one card per language.
+8. If `SARVAM_API_KEY` is configured, test voice input, read-aloud and story structuring once on `/case` (Hindi) and once on `/en/case` (English); confirm the shared TTS speaker (`SARVAM_TTS_SPEAKER`, default `shubh_enhi_ads`) reads English acceptably, or override it for your deployment.
+
+---
+
+## 7. SQLite: storage, backups, restore
+
+The database file defaults to `./data/vivus.db`; in production set `VIVUS_DB_PATH` to a path on the persistent disk. The app creates the directory and runs in WAL mode. Files you will see: `vivus.db`, `vivus.db-wal`, `vivus.db-shm`.
+
+What is stored: admin accounts (scrypt hashes, TOTP secrets), admin sessions (SHA-256 hashes only), contact messages, testimonials, and hashed rate-limit buckets. **Case data is never stored on the server.** Raw IP addresses are never stored.
+
+### Backup (safe with WAL, while the server is running)
+
+Use SQLite’s online backup so the result is consistent:
+
+```bash
+sqlite3 /var/lib/vivus/vivus.db ".backup '/var/backups/vivus/vivus-$(date +%F-%H%M).db'"
+gzip /var/backups/vivus/vivus-$(date +%F-%H%M).db
+```
+
+Schedule this daily with cron or a systemd timer and keep copies off the host (encrypted or access-controlled, because the DB contains contact messages and TOTP secrets). `sqlite3` is available in `sqlite3` packages on Debian/Ubuntu/RHEL; if unavailable, `node -e` with `node:sqlite`’s `VACUUM INTO` works, but the `sqlite3 .backup` command is simplest.
+
+### Restore
+
+```bash
+systemctl stop vivus
+rm -f /var/lib/vivus/vivus.db-wal /var/lib/vivus/vivus.db-shm
+gunzip -c /var/backups/vivus/vivus-YYYY-MM-DD-HHMM.db.gz > /var/lib/vivus/vivus.db
+chown vivus:vivus /var/lib/vivus/vivus.db
+systemctl start vivus
+```
+
+Keep the directory mode `750` and the file mode `640`, owned by the service user.
+
+### Admin account lifecycle
+
+```bash
+cd /opt/vivus
+npm run admin:create -- --email team@your-real-domain.example
+```
+
+- Uses `VIVUS_DB_PATH` from your environment (export it or load `.env.production`).
+- Refuses duplicate emails and weak passwords (12+ characters, 3 of 4 classes: lower, upper, digit, symbol).
+- Prints the TOTP setup key and an `otpauth://` URI once. Add it to your authenticator app; it is not shown again.
+- To revoke an admin: delete their row in `admin_users` (sessions cascade) and remove the entry from the authenticator. To rotate TOTP, delete and recreate the account. There is no self-service password reset — by design, for a single-team pilot.
+- Lost authenticator and no second admin: `sqlite3` access on the server is required; recreate the account with `npm run admin:create` after deleting the old row.
+
+---
+
+## 8. Optional Sarvam AI
+
+1. Obtain an API key from Sarvam and set `SARVAM_API_KEY` (server-side only).
+2. Rebuild and restart. `GET /api/ai/status` should now report capabilities; the case app will use server transcription (`saaras:v4`), speech (`bulbul:v4-flash`) and optional story structuring (`sarvam-105b`) when available.
+3. Check data-protection terms before sending real user audio/text to a third party. Voice clips are forwarded for transcription and not stored by Vivus; transcripts are sent for structuring only if enabled. The UI already discloses when server voice is used, and users can always type instead.
+4. Costs and quotas are yours to manage. The app rate-limits AI routes per IP (transcribe 12 / 10 min, speak 40 / 10 min, structure 20 / 10 min) in addition to any edge limits.
+5. Without a key, voice input relies on the browser Web Speech API and the local Hindi parser; no AI endpoints do work.
+
+---
+
+## 9. Scaling limits (read before increasing replicas)
+
+The pilot architecture is a **single Node instance + local SQLite**:
+
+- Rate limits, admin sessions and the contact inbox live in that SQLite file.
+- Two instances on the same SQLite file are not supported (SQLite locking plus separate in-memory process state), and two instances with different files would not share rate limits or sessions.
+
+If you need more than one instance: move sessions, rate limits and the inbox to a shared store (e.g. Postgres/Redis) or use a single instance behind Cloudflare with **Cloudflare WAF rate limiting** handling abuse at the edge. Cloudflare Turnstile and the signed timing token continue to work unchanged behind any number of replicas.
+
+---
+
+## 10. Upgrades and smoke tests
+
+```bash
+cd /opt/vivus
+npm ci
+npm run check                     # lint, typecheck, unit tests, build
+systemctl restart vivus
+curl -sS -o /dev/null -w '%{http_code}\n' https://your-real-domain.example/
+```
+
+Post-deploy smoke checklist (5 minutes):
+
+1. `/` loads over HTTPS; `curl -sI https://your-real-domain.example/` shows `content-security-policy`, `strict-transport-security`, `x-content-type-options: nosniff`, `x-frame-options: DENY`, `referrer-policy`, `permissions-policy`, and **no** `x-powered-by` and **no** `access-control-allow-origin`.
+2. `/robots.txt` and `/sitemap.xml` use the production domain; `/admin` and `/api/` are disallowed.
+3. `/case?demo=1` (Hindi) and `/en/case?demo=1` (English) → document → facts → choose mismatch option → application → approve → print preview shows the sample watermark in the same language → submit → track → `.ics` downloads in the same language → close with checkbox → reload keeps the closed case. Use the header language toggle on `/en/case` to check that the same case opens on `/case` and back.
+   Also check `/en`: its “Start your case” CTA must open `/en/case` (English), not `/case`.
+4. `/madad`: send a test message with Turnstile; receive `VVS-XXXXXX`; it appears in `/admin` under “नए”; change to “पढ़ा हुआ”; reply to the test address; delete the test message afterwards.
+5. `/admin`: login with TOTP works; wrong password/code shows a generic error; logout clears the session; `https://your-real-domain.example/admin` shows noindex and is absent from the sitemap.
+6. Unknown URL returns HTTP 404 with the custom Hindi page; an unknown `/en/...` URL returns the English 404.
+7. Consent: with GA configured, a fresh browser profile visits the site and DevTools Network shows no Google requests until “एनालिटिक्स की अनुमति” is clicked.
+8. Optional: `curl` an `/api/contact` POST without a token → `TOKEN_EXPIRED`; with `Origin: https://evil.example` → `CROSS_ORIGIN`.
+
+---
+
+## 11. Pre-launch content review (not automatable)
+
+- Have a Hindi-speaking reviewer read every public page and the generated letter for tone, grammar and regional comprehension (target: a first-time smartphone user in a Haryana village).
+- Have someone with domain knowledge (or the department/helpline) confirm the procedural wording and the suggested document list. Until then, keep the visible “असत्यापित” and “कार्यालय में सत्यापन करें” notices.
+- Replace “पहला पायलट अभी चल रहा है” only with real, consented and verified testimonials entered through `/admin`.
+- Decide on a real support mailbox, add it as `NEXT_PUBLIC_SUPPORT_EMAIL`, and document response expectations.
+- Share the privacy page and consent wording with whoever owns legal/compliance for the project.

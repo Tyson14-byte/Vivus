@@ -1,0 +1,33 @@
+{
+  "name": "Vivus — पेंशन रिकॉर्ड सुधार साथी",
+  "short_name": "Vivus",
+  "description": "रिकॉर्ड में गलत 'मृत' दर्ज? अपनी बात हिंदी में बताइए, कार्यालय के लिए आवेदन पत्र और काग़ज़ों की सूची पाइए, और पेंशन बहाल होने तक हर तारीख़ का हिसाब रखिए।",
+  "lang": "hi",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FBF6EC",
+  "theme_color": "#FBF6EC",
+  "categories": ["government", "utilities", "lifestyle"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
