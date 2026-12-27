@@ -1,0 +1,64 @@
+# Render Blueprint for Vivus — https://render.com/docs/blueprint-spec
+#
+# Deploy: Render Dashboard → New → Blueprint → connect the GitHub repo
+# (https://github.com/Tyson14-byte/Vivus) or visit
+# https://render.com/deploy?repo=https://github.com/Tyson14-byte/Vivus
+#
+# Free plan notes (see docs/DEPLOYMENT.md §10):
+# - The filesystem is ephemeral: contact messages, admin users and rate-limit
+#   buckets in SQLite are lost on every deploy/restart. For durable data move
+#   to a paid instance and uncomment the disk + VIVUS_DB_PATH lines below.
+# - Free web services sleep after ~15 minutes of inactivity and cold-start on
+#   the next request.
+# - Keep exactly ONE instance: SQLite is a single-file database.
+#
+# Secrets (SARVAM_API_KEY, etc.) are deliberately not stored here. Add them in
+# the Render Dashboard → Environment after the first deploy, or let Render
+# generate APP_SECRET / VOICE_AGENT_TOOL_SECRET. NEXT_PUBLIC_SITE_URL can stay
+# unset: the app falls back to Render's RENDER_EXTERNAL_URL.
+
+services:
+  - type: web
+    name: vivus
+    runtime: node
+    region: singapore
+    plan: free
+    branch: main
+    autoDeploy: true
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start
+    healthCheckPath: /api/ai/status
+    envVars:
+      - key: APP_SECRET
+        generateValue: true
+      - key: VOICE_AGENT_TOOL_SECRET
+        generateValue: true
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: SARVAM_TTS_SPEAKER
+        value: ""
+      # Public, optional integrations — leave blank until real values exist.
+      - key: NEXT_PUBLIC_SITE_URL
+        value: ""
+      - key: NEXT_PUBLIC_SUPPORT_EMAIL
+        value: ""
+      - key: NEXT_PUBLIC_GA_ID
+        value: ""
+      - key: NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+        value: ""
+      - key: NEXT_PUBLIC_TURNSTILE_SITE_KEY
+        value: ""
+      - key: TURNSTILE_SECRET_KEY
+        value: ""
+      - key: TURNSTILE_EXPECTED_HOSTNAME
+        value: ""
+    # Uncomment the following three entries on a paid instance (Starter or
+    # above) to persist SQLite across deploys and restarts:
+    #   plan: starter
+    #   disk:
+    #     name: vivus-data
+    #     mountPath: /var/data
+    #     sizeGB: 1
+    # and add under envVars:
+    #   - key: VIVUS_DB_PATH
+    #     value: /var/data/vivus.db

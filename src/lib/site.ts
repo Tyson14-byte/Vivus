@@ -9,13 +9,23 @@ export const LAST_REVIEWED_EN = "24 December 2026";
 export const LAST_REVIEWED_ISO = "2026-12-24";
 
 export function getSiteUrl(): string {
-  const raw =
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    (process.env.VERCEL_PROJECT_PRODUCTION_URL
-      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-      : "") ||
-    "http://localhost:3000";
-  return raw.replace(/\/+$/, "");
+  const explicit = (process.env.NEXT_PUBLIC_SITE_URL ?? "").trim();
+  if (explicit) return explicit.replace(/\/+$/, "");
+
+  // Vercel: production uses the project's production domain; preview and
+  // temporary deployments use their own immutable deployment URL so canonical,
+  // OG and sitemap URLs point at the deployment that is actually serving.
+  const vercelHost =
+    process.env.VERCEL_ENV === "production"
+      ? process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL
+      : process.env.VERCEL_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  if (vercelHost) return `https://${vercelHost}`.replace(/\/+$/, "");
+
+  // Render injects RENDER_EXTERNAL_URL at build and runtime.
+  const renderUrl = (process.env.RENDER_EXTERNAL_URL ?? "").trim();
+  if (renderUrl) return renderUrl.replace(/\/+$/, "");
+
+  return "http://localhost:3000";
 }
 
 export const SITE_URL = getSiteUrl();

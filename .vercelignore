@@ -1,0 +1,7 @@
+# Never upload local secrets or local runtime data to Vercel.
+.env*
+!.env.example
+data/
+tests/e2e/.tmp/
+test-results/
+playwright-report/

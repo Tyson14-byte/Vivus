@@ -81,12 +81,20 @@ export function assertSameOrigin(req: Request): void {
   }
 }
 
-function trustProxyHeaders(): boolean {
-  return (
-    process.env.TRUST_PROXY_HEADERS === "1" ||
-    process.env.VERCEL === "1" ||
-    process.env.NODE_ENV !== "production"
-  );
+const IP_PATTERN = /^[0-9a-fA-F:.]{2,45}$/;
+
+function cleanIp(value: string | null | undefined): string {
+  const ip = value?.trim() ?? "";
+  return IP_PATTERN.test(ip) ? ip : "";
+}
+
+function firstIp(header: string | null | undefined): string {
+  return cleanIp(header?.split(",")[0]);
+}
+
+function lastIp(header: string | null | undefined): string {
+  const parts = header?.split(",") ?? [];
+  return cleanIp(parts[parts.length - 1]);
 }
 
 /**
@@ -94,15 +102,38 @@ function trustProxyHeaders(): boolean {
  * rate-limit buckets hash them. When not behind a trusted proxy we cannot see
  * the socket address from a Route Handler, so all visitors share one bucket
  * (safe, if stricter). See docs/DEPLOYMENT.md.
+ *
+ * Platform headers are handled explicitly because `CF-Connecting-IP` is a
+ * normal client header unless Cloudflare sits in front of the app. Vercel and
+ * Render overwrite the forwarded headers at their edge, so on those platforms
+ * we use those headers and ignore a client-supplied `CF-Connecting-IP` (which
+ * would otherwise let a visitor pick a fresh rate-limit bucket per request).
  */
 export function getClientIp(req: Request): string {
-  if (trustProxyHeaders()) {
-    const cf = req.headers.get("cf-connecting-ip")?.trim();
-    if (cf && /^[0-9a-fA-F:.]{2,45}$/.test(cf)) return cf;
-    const xff = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-    if (xff && /^[0-9a-fA-F:.]{2,45}$/.test(xff)) return xff;
-    const real = req.headers.get("x-real-ip")?.trim();
-    if (real && /^[0-9a-fA-F:.]{2,45}$/.test(real)) return real;
+  if (process.env.VERCEL === "1") {
+    return (
+      firstIp(req.headers.get("x-vercel-forwarded-for")) ||
+      firstIp(req.headers.get("x-forwarded-for")) ||
+      cleanIp(req.headers.get("x-real-ip")) ||
+      "shared"
+    );
+  }
+  if (process.env.RENDER === "true") {
+    // Render's edge appends/overwrites the real client address; take the
+    // right-most entry so a client-sent prefix cannot spoof the bucket.
+    return (
+      lastIp(req.headers.get("x-forwarded-for")) ||
+      cleanIp(req.headers.get("x-real-ip")) ||
+      "shared"
+    );
+  }
+  if (process.env.TRUST_PROXY_HEADERS === "1" || process.env.NODE_ENV !== "production") {
+    return (
+      cleanIp(req.headers.get("cf-connecting-ip")) ||
+      firstIp(req.headers.get("x-forwarded-for")) ||
+      cleanIp(req.headers.get("x-real-ip")) ||
+      "shared"
+    );
   }
   return "shared";
 }

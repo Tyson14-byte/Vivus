@@ -2,6 +2,9 @@
   "name": "vivus",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": "24.x"
+  },
   "description": "Vivus — a voice-first Hindi/Haryana companion for correcting a wrongly recorded 'deceased' status and tracking a pension until it restarts.",
   "scripts": {
     "dev": "next dev",

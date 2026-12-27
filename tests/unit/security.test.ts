@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   randomId,
   randomToken,
@@ -303,6 +303,45 @@ describe("client IP and rate limiting", () => {
       headers: { "x-forwarded-for": "evil<script>, 10.0.0.1" },
     });
     expect(getClientIp(spoof)).toBe("shared");
+  });
+
+  it("on Vercel ignores a spoofed CF-Connecting-IP and uses the platform headers", () => {
+    vi.stubEnv("VERCEL", "1");
+    try {
+      const spoof = new Request("http://localhost/api", {
+        headers: {
+          "cf-connecting-ip": "198.51.100.7",
+          "x-forwarded-for": "203.0.113.9",
+          "x-vercel-forwarded-for": "203.0.113.10",
+        },
+      });
+      expect(getClientIp(spoof)).toBe("203.0.113.10");
+      const noVercelHeader = new Request("http://localhost/api", {
+        headers: { "cf-connecting-ip": "198.51.100.7", "x-forwarded-for": "203.0.113.9" },
+      });
+      expect(getClientIp(noVercelHeader)).toBe("203.0.113.9");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("on Render takes the right-most forwarded hop and ignores CF-Connecting-IP", () => {
+    vi.stubEnv("RENDER", "true");
+    try {
+      const req = new Request("http://localhost/api", {
+        headers: {
+          "cf-connecting-ip": "198.51.100.7",
+          "x-forwarded-for": "198.51.100.7, 203.0.113.9",
+        },
+      });
+      expect(getClientIp(req)).toBe("203.0.113.9");
+      const bad = new Request("http://localhost/api", {
+        headers: { "x-forwarded-for": "198.51.100.7, evil<script>" },
+      });
+      expect(getClientIp(bad)).toBe("shared");
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("blocks after the limit, returns retryAfterSec and never stores raw identity", () => {

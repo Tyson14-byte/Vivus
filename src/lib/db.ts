@@ -68,10 +68,16 @@ CREATE TABLE IF NOT EXISTS rate_limits (
 CREATE INDEX IF NOT EXISTS idx_rate_limits_reset ON rate_limits(reset_at);
 `;
 
+function resolveDbPath(): string {
+  if (process.env.VIVUS_DB_PATH) return process.env.VIVUS_DB_PATH;
+  // Vercel Functions have a read-only bundle filesystem; only /tmp is
+  // writable. That data is per-instance and ephemeral (see docs/DEPLOYMENT.md).
+  if (process.env.VERCEL === "1") return "/tmp/vivus.db";
+  return path.join(process.cwd(), "data", "vivus.db");
+}
+
 function createDb(): DatabaseSync {
-  const file =
-    process.env.VIVUS_DB_PATH ||
-    path.join(process.cwd(), "data", "vivus.db");
+  const file = resolveDbPath();
 
   if (file !== ":memory:") {
     fs.mkdirSync(path.dirname(file), { recursive: true });
