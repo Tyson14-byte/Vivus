@@ -16,7 +16,7 @@ This guide takes Vivus from the local build to a public HTTPS site. Nothing here
 | Optional: GA4 measurement ID | Loads only after consent |
 | Optional: Search Console property | For sitemap submission and indexing |
 | Optional: a monitored support inbox | Shown only if configured |
-| Optional: Sarvam AI API key | Server-side STT / TTS / story structuring |
+| Optional: Sarvam AI API key | Server-side voice (Dictate / Saaras / Bulbul), story structuring, Document AI, Prism hints, translation and Sahayak Q&A. Without it every AI feature is off — see `docs/SARVAM.md`. |
 
 > Keep `devDependencies` installed on the server: `next build` needs TypeScript/ESLint, and `npm run admin:create` runs through `tsx`. Alternatively run `admin:create` on a machine that has them and copy the SQLite file (do not do this while the server is running; see §7).
 
@@ -37,9 +37,10 @@ Create `.env.production` (or set these in your process manager / host panel). Ne
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Optional | Both from the same Turnstile widget. Server-side verification runs only when the secret is present. |
 | `TURNSTILE_EXPECTED_HOSTNAME` | Recommended with Turnstile | e.g. `vivus.example` — checked against the `hostname` in Cloudflare's `siteverify` response. |
 | `NEXT_PUBLIC_SUPPORT_EMAIL` | Optional | A real, monitored inbox. Leave unset rather than showing a placeholder. |
-| `SARVAM_API_KEY` | Optional | Server-side only. Without it the app uses browser voice + local text parsing. |
-| `SARVAM_TTS_SPEAKER` | Optional | Default `shubh_enhi_ads`. |
-| `SARVAM_API_BASE` | No | Leave unset (fixed to `https://api.sarvam.ai`). Override only for a trusted egress proxy. |
+| `SARVAM_API_KEY` | Optional | Server-side only. Without it the app uses browser voice + local text parsing and every AI feature stays off (`503 AI_NOT_CONFIGURED`). With it, the full optional Sarvam suite is enabled — see `docs/SARVAM.md`. |
+| `SARVAM_TTS_SPEAKER` | Optional | Bulbul speaker override for both languages (`^[a-z0-9][a-z0-9_]{2,63}$`). Empty = per-language defaults `aparna_hi_customer` (Hindi) and `simran_en_customer` (English). |
+| `SARVAM_API_BASE` | No | Leave unset (default `https://api.sarvam.ai`). Override only for a trusted egress proxy. |
+| `VOICE_AGENT_TOOL_SECRET` | Optional | Shared secret (16+ chars) for the Sarvam Voice Agent tool webhook `/api/voice/tool`. Empty = webhook returns `503 VOICE_AGENT_NOT_CONFIGURED`. |
 
 Never commit `.env*` files. Never prefix a secret with `NEXT_PUBLIC_`.
 
@@ -50,7 +51,7 @@ Never commit `.env*` files. Never prefix a secret with `NEXT_PUBLIC_`.
 ```bash
 # on the server, from the project directory
 npm ci
-npm run check        # lint + typecheck + 93 unit tests + production build
+npm run check        # lint + typecheck + 180 unit tests + production build
 npm run start -- -H 127.0.0.1 -p 3000
 ```
 
@@ -107,7 +108,7 @@ server {
     ssl_certificate_key /etc/ssl/private/vivus-origin.key;
 
     # Do not log query strings or request bodies; default access logs are fine.
-    client_max_body_size 12m;   # /api/ai/transcribe allows up to 8 MB audio + multipart overhead
+    client_max_body_size 12m;   # /api/ai/document allows up to 8 MB image + multipart overhead (audio routes cap at 2 MB)
 
     location / {
         proxy_pass http://127.0.0.1:3000;
@@ -141,7 +142,7 @@ Run `cloudflared tunnel` on the host pointing at `http://127.0.0.1:3000`. Cloudf
 | SSL/TLS | Full (strict); Always Use HTTPS ON; Automatic HTTPS Rewrites ON; HSTS is already sent by the app (avoid double HSTS conflicts) |
 | Speed → Optimization | Leave Rocket Loader **OFF** (it rewrites scripts and conflicts with the strict CSP); Brotli ON is fine |
 | Caching | Do not cache `/admin`, `/api/*`, or HTML containing dynamic state; static `/_next/static/*` and `/og-image.png` are fine |
-| WAF → Custom rules / Rate limiting | Add edge rate limits for `/api/contact` (e.g. 10 requests / 10 min / IP), `/api/contact/token` (e.g. 30 / 10 min), `/api/admin/login` (e.g. 10 / 15 min), `/api/ai/transcribe`, `/api/ai/speak`, `/api/ai/structure`. The app also enforces its own limits in SQLite. |
+| WAF → Custom rules / Rate limiting | Add edge rate limits for `/api/contact` (e.g. 10 requests / 10 min / IP), `/api/contact/token` (e.g. 30 / 10 min), `/api/admin/login` (e.g. 10 / 15 min), all `/api/ai/*` routes and `/api/voice/tool` (e.g. 30 / 10 min / IP; the tool webhook is secret-gated, not same-origin). The app also enforces its own limits in SQLite. |
 | Security → Bots | Bot Fight Mode may be enabled; it does not break Turnstile |
 | Scrape Shield → Email Address Obfuscation | Either value is fine; the only public email is the configured support address |
 
@@ -161,7 +162,7 @@ Run `cloudflared tunnel` on the host pointing at `http://127.0.0.1:3000`. Cloudf
 2. Set `NEXT_PUBLIC_GA_ID`, rebuild, restart.
 3. Behaviour to verify: on first visit **no** request is made to `googletagmanager.com` or `google-analytics.com`; the cookie notice offers “सिर्फ़ ज़रूरी” and “एनालिटिक्स की अनुमति”. Only after the visitor allows analytics is `gtag.js` injected (`anonymize_ip: true`). Revoking consent sets `ga-disable-<ID>` to `true` and reloads no scripts.
 4. The footer button (“कुकी पसंद”) reopens preferences. The consent choice is stored in `localStorage` under `vivus.cookieConsent.v1`, not in a cookie.
-5. Update `/privacy` if your legal review requires a different retention statement or a cookie table. The page currently explains essential storage, the consent-gated analytics, and that the case never leaves the device.
+5. Update `/privacy` if your legal review requires a different retention statement or a cookie table. The page currently explains essential storage, the consent-gated analytics, that the case stays on the device, and — when a Sarvam key is configured — each opt-in AI flow that forwards a specific item to Sarvam (see `docs/SARVAM.md` §4). If you deploy **without** `SARVAM_API_KEY`, review the AI paragraphs and remove them or state that AI features are disabled.
 
 > GA4 is optional. Leaving `NEXT_PUBLIC_GA_ID` empty means no Google script is ever loaded, and the banner says only essential storage is used. If you use another analytics tool or Cloudflare Web Analytics, add its origins to the CSP in `next.config.ts` and gate it the same way.
 
@@ -176,7 +177,7 @@ Run `cloudflared tunnel` on the host pointing at `http://127.0.0.1:3000`. Cloudf
 5. All metadata derives from `NEXT_PUBLIC_SITE_URL`, so ensure it is `https://` with no trailing slash and **rebuild** after changing it — canonicals, `hreflang`, sitemap, robots, OG URLs and JSON-LD are baked into the static pages at build time.
 6. Run Lighthouse on `/`, `/en`, `/case` and `/en/case` over HTTPS. Fonts are self-hosted with `font-display: swap`; images are static compressed assets.
 7. Optional: have a Hindi/English editor proofread the public copy and the English case app (especially the English privacy policy and the English application-letter template), and add a professional English OG image if you want one card per language.
-8. If `SARVAM_API_KEY` is configured, test voice input, read-aloud and story structuring once on `/case` (Hindi) and once on `/en/case` (English); confirm the shared TTS speaker (`SARVAM_TTS_SPEAKER`, default `shubh_enhi_ads`) reads English acceptably, or override it for your deployment.
+8. If `SARVAM_API_KEY` is configured, run the live smoke checklist in [SARVAM.md](SARVAM.md#live-smoke-checklist-once-a-key-is-provided) on `/case` and `/en/case` (Dictate / Saaras voice input, Bulbul read-aloud with the per-language default speakers, story structuring, Document AI paper reading + Prism hint, translation, Sahayak grounded/ungrounded and the `/api/voice/tool` webhook). Confirm both TTS speakers read naturally, or set `SARVAM_TTS_SPEAKER`.
 
 ---
 
@@ -226,11 +227,14 @@ npm run admin:create -- --email team@your-real-domain.example
 
 ## 8. Optional Sarvam AI
 
-1. Obtain an API key from Sarvam and set `SARVAM_API_KEY` (server-side only).
-2. Rebuild and restart. `GET /api/ai/status` should now report capabilities; the case app will use server transcription (`saaras:v4`), speech (`bulbul:v4-flash`) and optional story structuring (`sarvam-105b`) when available.
-3. Check data-protection terms before sending real user audio/text to a third party. Voice clips are forwarded for transcription and not stored by Vivus; transcripts are sent for structuring only if enabled. The UI already discloses when server voice is used, and users can always type instead.
-4. Costs and quotas are yours to manage. The app rate-limits AI routes per IP (transcribe 12 / 10 min, speak 40 / 10 min, structure 20 / 10 min) in addition to any edge limits.
-5. Without a key, voice input relies on the browser Web Speech API and the local Hindi parser; no AI endpoints do work.
+Full details (suite map, models, endpoints, data flow, costs, smoke checklist) are in **[SARVAM.md](SARVAM.md)**. Short version:
+
+1. Obtain an API key from Sarvam and set `SARVAM_API_KEY` (server-side only). Optionally set `VOICE_AGENT_TOOL_SECRET` (16+ chars) if you will connect a Sarvam Voice Agent to `/api/voice/tool`.
+2. Rebuild and restart. `GET /api/ai/status` should now report every AI capability `true` (`voiceAgent` only with a valid secret). With a key the case app can use Dictate (`dictate-v1`) / Saaras (`saaras:v4`) voice input, Bulbul (`bulbul:v4-flash`) read-aloud, Sarvam 105B (`sarvam-105b`) story structuring, Document AI (`sarvam-vision-v1`) + Prism (`sarvam-prism`) paper reading, Prism mismatch hints, Mayura / Sarvam Translate translation and Sahayak grounded Q&A (Token Factory `embeddinggemma-2` + `sarvam-105b`). The live voice agent itself is configured in the Sarvam dashboard — see `sarvam/voice-agents/README.md`; Content Studio (`sarvam/content-studio/`) and Cowork (`sarvam/cowork/`) are operator playbooks only, and `npm run dub:shorts` is an operator-only Dubbing script.
+3. Check Sarvam’s data-protection terms before sending real visitors’ audio, photos or text. Vivus forwards each item only for the job the visitor pressed a button for, stores none of it on its server, and discloses this on `/privacy` and `/suraksha`. Users can always type instead.
+4. Costs and credits are yours to manage. Empty credits return `402` from Sarvam, which the app maps to `402 AI_NO_CREDITS` and **never retries**; set a budget alert in the Sarvam dashboard. The app rate-limits every AI route per IP (dictate 12 / 10 min, transcribe 12 / 10 min, speak 40 / 10 min, structure 20 / 10 min, document 8 / 10 min + poll 150 / 10 min, decide 20 / 10 min, translate 20 / 10 min, ask 15 / 10 min, voice tool 120 / 10 min) in addition to any edge limits.
+5. Without a key, every AI endpoint returns `503 AI_NOT_CONFIGURED` before any network call; voice input relies on the browser Web Speech API, read-aloud on browser speech synthesis, the document step shows no AI card or translate panel, and the Help page shows the static Sahayak card.
+6. Run the live smoke checklist in [SARVAM.md](SARVAM.md#live-smoke-checklist-once-a-key-is-provided) before launch — the integration has not yet been exercised against the live Sarvam API.
 
 ---
 

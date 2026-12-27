@@ -118,8 +118,9 @@ function HindiBody() {
         </ul>
         <p>
           काग़ज़ की फ़ोटो आपके ब्राउज़र में ही जाँची और दोबारा बनाई जाती है।
-          इसमें EXIF/GPS जैसा छिपा डेटा हट जाता है और फ़ोटो किसी सर्वर पर
-          अपलोड नहीं होती।
+          इसमें EXIF/GPS जैसा छिपा डेटा हट जाता है और फ़ोटो अपने आप किसी सर्वर
+          पर अपलोड नहीं होती — केस पेज पर “AI से पढ़वाइए” दबाने पर ही वह Sarvam
+          को जाती है।
         </p>
       </section>
 
@@ -161,12 +162,17 @@ function HindiBody() {
           </li>
           <li>
             <strong>Sarvam AI (वैकल्पिक):</strong> अगर सर्वर पर Sarvam की
-            कुंजी सेट है, तो माइक से रिकॉर्ड किया गया आपका ऑडियो (अधिकतम
-            लगभग 2 MB), उससे बना पाठ और आपकी कहानी से जानकारी निकालने का
-            अनुरोध Sarvam AI (api.sarvam.ai) को भेजा जा सकता है। “सुनिए”
-            सुविधा में पढ़ने का पाठ भी Sarvam TTS को भेजा जाता है। कुंजी सेट
-            न होने पर ये सुविधाएँ काम नहीं करतीं और आपका डेटा Sarvam तक
-            नहीं जाता।
+            कुंजी सेट है, तो ये काम Sarvam AI (api.sarvam.ai) को भेजे जा सकते
+            हैं — माइक से रिकॉर्ड किया आपका ऑडियो (30 सेकंड तक, ताकि Dictate
+            या Saaras उसे लिख सकें); आपकी कहानी का पाठ (सिर्फ़ बताई हुई
+            जानकारी निकालने के लिए); “सुनिए” पर पढ़ने का पाठ (Bulbul); काग़ज़
+            की फ़ोटो, सिर्फ़ तब जब आप ख़ुद “AI से पढ़वाइए” दबाएँ (Document AI,
+            साथ में काग़ज़ के प्रकार और स्थिति का छोटा सारांश एक AI संकेत के
+            लिए); अनुवाद के लिए चिपकाया गया पाठ (Mayura); और सहायक से पूछा
+            गया आपका सवाल (embeddings और Sarvam 105B)। Vivus आपके ऑडियो,
+            फ़ोटो या इन अनुरोधों के पाठ को अपने सर्वर पर सेव नहीं करता।
+            कुंजी सेट न होने पर ये सुविधाएँ बंद रहती हैं और आपका डेटा Sarvam
+            तक नहीं जाता।
           </li>
           <li>
             <strong>Cloudflare Turnstile (वैकल्पिक):</strong> फ़ॉर्म स्पैम
@@ -379,8 +385,9 @@ function EnglishBody() {
         </ul>
         <p>
           Photos of papers are checked and redrawn inside your browser. Hidden
-          data such as EXIF/GPS is removed, and the photo is never uploaded to
-          any server.
+          data such as EXIF/GPS is removed, and the photo is not uploaded to
+          any server by itself — it goes to Sarvam only if you press “Read with
+          AI” on the case page.
         </p>
       </section>
 
@@ -421,11 +428,17 @@ function EnglishBody() {
           </li>
           <li>
             <strong>Sarvam AI (optional):</strong> if a Sarvam key is set on
-            the server, the audio recorded from the mic (up to about 2 MB), the
-            text made from it and a request to extract details from your story
-            may be sent to Sarvam AI (api.sarvam.ai). The “Listen” feature also
-            sends the text to be read to Sarvam TTS. If the key is not set,
-            these features do not work and your data does not reach Sarvam.
+            the server, these jobs may be sent to Sarvam AI (api.sarvam.ai) —
+            the audio recorded from the mic (up to 30 seconds, so Dictate or
+            Saaras can write it down); the text of your story (only to extract
+            the details you stated); the text to be read aloud when you press
+            “Listen” (Bulbul); a photo of a paper, only when you yourself press
+            “Read with AI” (Document AI, together with a short summary of the
+            paper’s kind and status for an AI hint); text you paste to translate
+            (Mayura); and a question you ask the helper (embeddings and Sarvam
+            105B). Vivus does not save your audio, photo or the text of these
+            requests on its own server. If the key is not set, these features
+            stay off and your data does not reach Sarvam.
           </li>
           <li>
             <strong>Cloudflare Turnstile (optional):</strong> if Turnstile is

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Check, Info, Loader2, ShieldCheck } from "lucide-react";
+import { NO_AI_CAPABILITIES, type AiCapabilities } from "@/lib/ai/capabilities";
 import { CASE_COPY } from "@/lib/case/copy";
 import { addDays, toDateInput } from "@/lib/case/format";
 import { detectsMismatch, extractStoryFields } from "@/lib/case/parser";
@@ -74,7 +75,7 @@ export function CaseApp({ lang = "hi" }: { lang?: Lang }) {
   const copy = CASE_COPY[lang].app;
   const [state, setState] = useState<CaseState | null>(null);
   const [hydrated, setHydrated] = useState(false);
-  const [caps, setCaps] = useState({ stt: false, tts: false, structure: false });
+  const [caps, setCaps] = useState<AiCapabilities>(NO_AI_CAPABILITIES);
   const [capsLoaded, setCapsLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [startError, setStartError] = useState("");
@@ -118,12 +119,21 @@ export function CaseApp({ lang = "hi" }: { lang?: Lang }) {
     let alive = true;
     fetch("/api/ai/status", { headers: { Accept: "application/json" } })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { capabilities?: { stt?: boolean; tts?: boolean; structure?: boolean } } | null) => {
+      .then((data: { capabilities?: Partial<AiCapabilities> } | null) => {
         if (!alive) return;
+        const c = data?.capabilities;
         setCaps({
-          stt: Boolean(data?.capabilities?.stt),
-          tts: Boolean(data?.capabilities?.tts),
-          structure: Boolean(data?.capabilities?.structure),
+          stt: Boolean(c?.stt),
+          tts: Boolean(c?.tts),
+          structure: Boolean(c?.structure),
+          dictate: Boolean(c?.dictate),
+          translate: Boolean(c?.translate),
+          document: Boolean(c?.document),
+          decide: Boolean(c?.decide),
+          embeddings: Boolean(c?.embeddings),
+          qa: Boolean(c?.qa),
+          voiceAgent: Boolean(c?.voiceAgent),
+          provider: c?.provider === "sarvam" ? "sarvam" : "local",
         });
       })
       .catch(() => {
@@ -434,6 +444,7 @@ export function CaseApp({ lang = "hi" }: { lang?: Lang }) {
           <StartStep
             initialTranscript={state.transcript}
             serverStt={caps.stt}
+            serverDictate={caps.dictate}
             capabilitiesLoaded={capsLoaded}
             busy={busy}
             error={startError}
@@ -450,6 +461,7 @@ export function CaseApp({ lang = "hi" }: { lang?: Lang }) {
             onReplace={setState}
             onContinue={() => goStep("facts")}
             onBack={() => goStep("start")}
+            caps={caps}
             lang={lang}
           />
         ) : null}
@@ -457,6 +469,7 @@ export function CaseApp({ lang = "hi" }: { lang?: Lang }) {
         {state.step === "facts" ? (
           <FactsStep
             state={state}
+            caps={caps}
             onApply={setState}
             onNext={(next) => setState({ ...next, step: "application" })}
             onBack={() => goStep("document")}

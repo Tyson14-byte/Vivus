@@ -13,6 +13,11 @@ export const FIELD_KEYS = [
 
 export type FieldKey = (typeof FIELD_KEYS)[number];
 
+/** Fields a paper or letter can fill — everything except the optional phone number. */
+export function fieldKeysForDoc(): FieldKey[] {
+  return FIELD_KEYS.filter((key) => key !== "phone");
+}
+
 export type FieldSource = "paper" | "voice" | "none";
 
 export interface CaseFields {

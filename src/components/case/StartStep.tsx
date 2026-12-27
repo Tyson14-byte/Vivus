@@ -27,6 +27,7 @@ const MIN_CHARS = 12;
 export function StartStep({
   initialTranscript,
   serverStt,
+  serverDictate = false,
   capabilitiesLoaded,
   busy,
   error,
@@ -36,6 +37,7 @@ export function StartStep({
 }: {
   initialTranscript: string;
   serverStt: boolean;
+  serverDictate?: boolean;
   capabilitiesLoaded: boolean;
   busy: boolean;
   error: string;
@@ -57,6 +59,7 @@ export function StartStep({
 
   const voice = useVoiceInput({
     serverStt,
+    serverDictate,
     lang,
     onTranscript: (text) => {
       setTranscript((prev) => {

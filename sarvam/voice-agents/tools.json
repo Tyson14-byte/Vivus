@@ -1,0 +1,91 @@
+{
+  "$comment": "Sarvam Voice Agent (Samvaad) API tools for Vivus. Create each entry in the dashboard's tool editor. Replace <your-vivus-domain> with your deployed https origin. The same server secret (VOICE_AGENT_TOOL_SECRET) is stored once in Voice Agents → Settings → Secrets as VIVUS_TOOL_SECRET and referenced by the Bearer auth; it is never typed into this file. Tool bodies are fixed JSON: one tool per action and language, because the agent calls a tool by name and Vivus's webhook answers from static content only.",
+  "endpoint": {
+    "method": "POST",
+    "url": "https://<your-vivus-domain>/api/voice/tool",
+    "headers": { "Content-Type": "application/json" },
+    "auth": {
+      "type": "bearer",
+      "header": "Authorization",
+      "value": "Bearer <workspace secret VIVUS_TOOL_SECRET>",
+      "serverEnv": "VOICE_AGENT_TOOL_SECRET",
+      "note": "Alternative header accepted by the route: x-vivus-tool-secret: <secret>. Use 16+ random characters, e.g. openssl rand -hex 24. If VOICE_AGENT_TOOL_SECRET is empty on the server the route answers 503 VOICE_AGENT_NOT_CONFIGURED."
+    }
+  },
+  "responseFields": {
+    "speak": "Short sentence the agent can say as-is (already in the tool's language).",
+    "answer": "Longer answer text or list note; may be empty.",
+    "items": "Array of strings (suggested papers, helpline lines, or the matched FAQ question).",
+    "grounded": "true/false for faq tools (whether a published FAQ answer matched); null for other tools.",
+    "disclaimer": "Sentence the agent must include or paraphrase after the answer.",
+    "title": "Short heading for the reply."
+  },
+  "tools": [
+    {
+      "name": "vivus_checklist_hi",
+      "description": "Returns Vivus's suggested list of papers to carry to the office, in Hindi. It is a suggestion only, not an official list. Call when the caller asks which papers or documents are needed.",
+      "body": { "action": "checklist", "lang": "hi" },
+      "responseTemplate": "{{speak}} {{answer}} {{disclaimer}}",
+      "failureMessage": "माफ़ कीजिए, काग़ज़ों की सूची नहीं खुल सकी। कृपया सरकारी हेल्पलाइन 0 1 7 2, 2 7 1 5 0 9 0 पर कॉल कीजिए।",
+      "maxWaitSeconds": 8
+    },
+    {
+      "name": "vivus_checklist_en",
+      "description": "Returns Vivus's suggested list of papers to carry to the office, in English. It is a suggestion only, not an official list. Call when the caller asks which papers or documents are needed.",
+      "body": { "action": "checklist", "lang": "en" },
+      "responseTemplate": "{{speak}} {{answer}} {{disclaimer}}",
+      "failureMessage": "Sorry, the list of papers could not be fetched. Please call the government helpline at 0 1 7 2, 2 7 1 5 0 9 0.",
+      "maxWaitSeconds": 8
+    },
+    {
+      "name": "vivus_helplines_hi",
+      "description": "Returns the government helpline numbers listed on Vivus (Haryana Social Welfare Helpline, toll-free helpline, and 112 for emergencies only), in Hindi. Call when the caller asks for a helpline, phone number or whom to contact.",
+      "body": { "action": "helplines", "lang": "hi" },
+      "responseTemplate": "{{speak}} {{disclaimer}}",
+      "failureMessage": "माफ़ कीजिए, नंबर नहीं खुल सके। कृपया सरकारी हेल्पलाइन 0 1 7 2, 2 7 1 5 0 9 0 पर कॉल कीजिए।",
+      "maxWaitSeconds": 8
+    },
+    {
+      "name": "vivus_helplines_en",
+      "description": "Returns the government helpline numbers listed on Vivus (Haryana Social Welfare Helpline, toll-free helpline, and 112 for emergencies only), in English. Call when the caller asks for a helpline, phone number or whom to contact.",
+      "body": { "action": "helplines", "lang": "en" },
+      "responseTemplate": "{{speak}} {{disclaimer}}",
+      "failureMessage": "Sorry, the numbers could not be fetched. Please call the government helpline at 0 1 7 2, 2 7 1 5 0 9 0.",
+      "maxWaitSeconds": 8
+    },
+    {
+      "name": "vivus_how_it_works_hi",
+      "description": "Explains how Vivus works in four steps, in Hindi. Call when the caller asks what Vivus is or how it works.",
+      "body": { "action": "how_it_works", "lang": "hi" },
+      "responseTemplate": "{{speak}} {{disclaimer}}",
+      "failureMessage": "माफ़ कीजिए, जानकारी नहीं खुल सकी। कृपया सरकारी हेल्पलाइन 0 1 7 2, 2 7 1 5 0 9 0 पर कॉल कीजिए।",
+      "maxWaitSeconds": 8
+    },
+    {
+      "name": "vivus_how_it_works_en",
+      "description": "Explains how Vivus works in four steps, in English. Call when the caller asks what Vivus is or how it works.",
+      "body": { "action": "how_it_works", "lang": "en" },
+      "responseTemplate": "{{speak}} {{disclaimer}}",
+      "failureMessage": "Sorry, the information could not be fetched. Please call the government helpline at 0 1 7 2, 2 7 1 5 0 9 0.",
+      "maxWaitSeconds": 8
+    },
+    {
+      "name": "vivus_faq_hi",
+      "description": "Looks up a published Vivus frequently asked question, in Hindi. Call when the caller asks whether Vivus submits applications, where data lives, whether the case opens on another phone, whether the pension is guaranteed, or what AI does. Send a few short keywords from the caller's question in the query field; if your workspace cannot fill query dynamically, prefer the Knowledge Base for these questions.",
+      "body": { "action": "faq", "lang": "hi", "query": "<short keywords from the caller's question, ≤ 300 characters>" },
+      "responseFieldsToCheck": ["grounded", "speak", "disclaimer"],
+      "responseTemplate": "{{speak}} {{disclaimer}}",
+      "failureMessage": "माफ़ कीजिए, जवाब नहीं खुल सका। कृपया सरकारी हेल्पलाइन 0 1 7 2, 2 7 1 5 0 9 0 पर कॉल कीजिए।",
+      "maxWaitSeconds": 8
+    },
+    {
+      "name": "vivus_faq_en",
+      "description": "Looks up a published Vivus frequently asked question, in English. Call when the caller asks whether Vivus submits applications, where data lives, whether the case opens on another phone, whether the pension is guaranteed, or what AI does. Send a few short keywords from the caller's question in the query field; if your workspace cannot fill query dynamically, prefer the Knowledge Base for these questions.",
+      "body": { "action": "faq", "lang": "en", "query": "<short keywords from the caller's question, ≤ 300 characters>" },
+      "responseFieldsToCheck": ["grounded", "speak", "disclaimer"],
+      "responseTemplate": "{{speak}} {{disclaimer}}",
+      "failureMessage": "Sorry, the answer could not be fetched. Please call the government helpline at 0 1 7 2, 2 7 1 5 0 9 0.",
+      "maxWaitSeconds": 8
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -14,6 +14,8 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { NO_AI_CAPABILITIES, type AiCapabilities } from "@/lib/ai/capabilities";
+import type { DecideAnswer, DecideResult } from "@/lib/ai/types";
 import { CASE_COPY } from "@/lib/case/copy";
 import {
   hasErrors,
@@ -38,12 +40,14 @@ export function FactsStep({
   onApply,
   onNext,
   onBack,
+  caps = NO_AI_CAPABILITIES,
   lang = "hi",
 }: {
   state: CaseState;
   onApply: (next: CaseState) => void;
   onNext: (next: CaseState) => void;
   onBack: () => void;
+  caps?: AiCapabilities;
   lang?: Lang;
 }) {
   const copy = CASE_COPY[lang].facts;
@@ -53,6 +57,36 @@ export function FactsStep({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [mismatchError, setMismatchError] = useState("");
   const [globalError, setGlobalError] = useState("");
+  const [mismatchAdvisory, setMismatchAdvisory] = useState<DecideAnswer | null>(null);
+  const advisoryRunRef = useRef(0);
+
+  // Optional Sarvam Prism hint about the story (advisory only, never a decision).
+  useEffect(() => {
+    if (!caps.decide || !state.mismatchDetected) return;
+    const text = state.transcript.trim().slice(0, 2500);
+    if (!text) return;
+    const run = ++advisoryRunRef.current;
+    setMismatchAdvisory(null);
+    fetch("/api/ai/decide", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ kind: "mismatch", text }),
+    })
+      .then(async (res) =>
+        res.ok ? ((await res.json()) as { ok?: boolean; result?: DecideResult }) : null,
+      )
+      .then((data) => {
+        if (run !== advisoryRunRef.current) return;
+        const answer = data?.result?.answers.find((a) => a.question === "mismatch");
+        if (answer) setMismatchAdvisory(answer);
+      })
+      .catch(() => {
+        // Optional hint — the two routes above work without it.
+      });
+    return () => {
+      advisoryRunRef.current += 1;
+    };
+  }, [caps.decide, state.mismatchDetected, state.transcript]);
 
   const sourceCopy = {
     paper: copy.sourcePaper,
@@ -372,6 +406,22 @@ export function FactsStep({
               </div>
 
               <p className="mismatch-help">{copy.mismatchHelp}</p>
+
+              {caps.decide && mismatchAdvisory ? (
+                <p
+                  className="mismatch-advisory"
+                  role="note"
+                  data-confident={mismatchAdvisory.confident ? "true" : "false"}
+                >
+                  <Sparkles size={17} aria-hidden="true" />
+                  <span>
+                    <strong>{copy.aiAdvisoryLabel}:</strong>{" "}
+                    {mismatchAdvisory.confident
+                      ? copy.aiAdvisoryMismatch(Math.round(mismatchAdvisory.probability * 100))
+                      : copy.aiAdvisoryUnclear}
+                  </span>
+                </p>
+              ) : null}
 
               <fieldset className="mismatch-options">
                 <legend className="sr-only">{copy.mismatchLegend}</legend>

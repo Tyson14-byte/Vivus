@@ -49,6 +49,8 @@ export default defineConfig({
       NEXT_PUBLIC_SITE_URL: E2E_BASE_URL,
       // No real keys in tests: local parser, no Turnstile, no GA, no Sarvam.
       SARVAM_API_KEY: "",
+      SARVAM_TTS_SPEAKER: "",
+      VOICE_AGENT_TOOL_SECRET: "",
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: "",
       TURNSTILE_SECRET_KEY: "",
       NEXT_PUBLIC_GA_ID: "",

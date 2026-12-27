@@ -14,11 +14,11 @@ export const FAQ_ITEMS: FaqItem[] = [
   },
   {
     q: "मेरी जानकारी कहाँ रहती है?",
-    a: "आपका केस — नाम, पता, PPP नंबर, फ़ोटो और बातचीत का हिसाब — आपके ब्राउज़र की अपनी स्टोरेज में इसी फ़ोन या कंप्यूटर पर रहता है। हम उसे अपने सर्वर पर नहीं रखते। अगर तकनीकी कारणों से कोई जानकारी सर्वर पर जाती है, तो वह केवल संपर्क फ़ॉर्म का संदेश है। विस्तार से प्राइवेसी नीति में पढ़िए।",
+    a: "आपका केस — नाम, पता, PPP नंबर, फ़ोटो, बातचीत का हिसाब और काग़ज़ से निकाला गया मसौदा — आपके ब्राउज़र की अपनी स्टोरेज में इसी फ़ोन या कंप्यूटर पर रहता है। हम उसे अपने सर्वर पर नहीं रखते और काग़ज़ की फ़ोटो सेव नहीं करते। जब आप ख़ुद “AI से पढ़वाइए” दबाते हैं, तभी फ़ोटो Sarvam AI (Document AI) को भेजी जाती है; वह भी Vivus के पास सेव नहीं होती। सर्वर पर सिर्फ़ संपर्क फ़ॉर्म का संदेश जाता है। विस्तार से प्राइवेसी नीति में पढ़िए।",
   },
   {
     q: "AI कौन-सा काम करता है और कौन-सा नहीं?",
-    a: "AI आपकी आवाज़ सुनकर लिख सकता है, आपकी कहानी से सिर्फ़ वही जानकारी निकाल सकता है जो आपने बताई हो, और पढ़कर सुनाने में मदद कर सकता है। कौन-सा कदम अगला है, कौन-सा काग़ज़ चाहिए और पत्र में क्या लिखा जाएगा — यह नियम और तय टेम्पलेट तय करते हैं। हर जानकारी और पत्र आपकी मंज़ूरी के बाद ही आगे बढ़ता है।",
+    a: "AI वैकल्पिक है और सिर्फ़ मदद करता है: आवाज़ को साफ़ लिखना (Dictate/Saaras), कहानी से सिर्फ़ बताई हुई जानकारी निकालना (Sarvam 105B), काग़ज़ की फ़ोटो से जानकारी का मसौदा (Document AI), काग़ज़ या पत्र का अनुवाद (Mayura), पढ़कर सुनाना (Bulbul), और सहायक के जवाब जो सिर्फ़ Vivus के पन्नों से बनते हैं। AI की राय सिर्फ़ संकेत होती है। कौन-सा कदम अगला है, कौन-सा काग़ज़ चाहिए और पत्र में क्या लिखा जाएगा — यह नियम और तय टेम्पलेट तय करते हैं, और हर जानकारी आपकी मंज़ूरी के बाद ही आगे बढ़ती है।",
   },
   {
     q: "क्या पेंशन पक्का बहाल हो जाएगी?",
@@ -50,11 +50,11 @@ export const FAQ_ITEMS_EN: FaqItem[] = [
   },
   {
     q: "Where does my information live?",
-    a: "Your case — name, address, PPP number, photo and conversation notes — stays in your own browser storage on this phone or computer. We do not keep it on our server. If any information reaches our server for technical reasons, it is only a message sent through the contact form. Read the privacy policy for details.",
+    a: "Your case — name, address, PPP number, photo, conversation notes and any draft read from a paper — stays in your own browser storage on this phone or computer. We do not keep it on our server and never store your paper photo. Only when you yourself press “Read with AI” does the photo go to Sarvam AI (Document AI); Vivus does not save it there either. Only a message sent through the contact form reaches our server. Read the privacy policy for details.",
   },
   {
     q: "What does AI do, and what does it not do?",
-    a: "AI can listen to your voice and write it down, extract only the facts you actually stated, and help read text aloud. Which step comes next, which papers are needed and what the letter says are decided by rules and fixed templates. Every fact and the letter move forward only after your approval.",
+    a: "AI is optional and only helps: writing down your voice cleanly (Dictate/Saaras), extracting only the facts you stated from your story (Sarvam 105B), drafting details from a photo of a paper (Document AI), translating a paper or letter (Mayura), reading text aloud (Bulbul), and answering questions using only Vivus's own pages. AI's opinion is only a hint. Which step comes next, which papers are needed and what the letter says are decided by rules and fixed templates, and every detail moves forward only after your approval.",
   },
   {
     q: "Will my pension definitely restart?",

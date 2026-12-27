@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://vivus.example/schemas/voice-tool.json",
+  "title": "Vivus Voice Agent tool webhook",
+  "description": "Contract for POST /api/voice/tool used by a Sarvam Voice Agent (Samvaad). Server-to-server only: authenticate with Authorization: Bearer <VOICE_AGENT_TOOL_SECRET> or x-vivus-tool-secret. Replies are static and deterministic — no model is called.",
+  "request": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["action"],
+    "properties": {
+      "action": {
+        "enum": ["checklist", "helplines", "how_it_works", "faq"],
+        "description": "Which static reply to return."
+      },
+      "lang": {
+        "enum": ["hi", "en"],
+        "default": "hi"
+      },
+      "query": {
+        "type": "string",
+        "maxLength": 300,
+        "description": "Short keywords for the FAQ keyword lookup. Ignored for other actions."
+      }
+    }
+  },
+  "response": {
+    "type": "object",
+    "required": [
+      "ok",
+      "language",
+      "title",
+      "speak",
+      "answer",
+      "items",
+      "grounded",
+      "disclaimer",
+      "aiConfigured"
+    ],
+    "properties": {
+      "ok": { "const": true },
+      "language": { "enum": ["hi", "en"] },
+      "title": { "type": "string" },
+      "speak": {
+        "type": "string",
+        "description": "Short sentence written for text-to-speech; the agent may say it as-is."
+      },
+      "answer": { "type": "string" },
+      "items": { "type": "array", "items": { "type": "string" } },
+      "grounded": {
+        "type": ["boolean", "null"],
+        "description": "For faq: whether a published FAQ matched. Null for other actions."
+      },
+      "disclaimer": { "type": "string" },
+      "aiConfigured": {
+        "type": "boolean",
+        "description": "Informational only: whether SARVAM_API_KEY is set on the server. No AI call is made for this reply."
+      }
+    }
+  },
+  "errors": {
+    "type": "object",
+    "properties": {
+      "ok": { "const": false },
+      "code": {
+        "enum": [
+          "VOICE_AGENT_NOT_CONFIGURED",
+          "UNAUTHORIZED",
+          "RATE_LIMITED",
+          "VALIDATION_ERROR",
+          "PAYLOAD_TOO_LARGE"
+        ]
+      },
+      "error": { "type": "string" }
+    }
+  },
+  "httpStatus": {
+    "200": "Reply as above.",
+    "400": "Body is not valid JSON or fails validation.",
+    "401": "Secret missing or wrong (UNAUTHORIZED).",
+    "413": "Body larger than 4 KB.",
+    "429": "More than 120 calls per 10 minutes from one IP (Retry-After header).",
+    "503": "VOICE_AGENT_TOOL_SECRET is not set on the server."
+  },
+  "example": {
+    "request": { "action": "helplines", "lang": "hi" },
+    "response": {
+      "ok": true,
+      "language": "hi",
+      "title": "सरकारी हेल्पलाइन नंबर",
+      "speak": "तुरंत मदद के लिए हरियाणा समाज कल्याण हेल्पलाइन 0 1 7 2, 2 7 1 5 0 9 0 पर कॉल कीजिए।",
+      "answer": "हरियाणा समाज कल्याण हेल्पलाइन — सार्वजनिक सरकारी स्रोत से।",
+      "items": [
+        "हरियाणा समाज कल्याण हेल्पलाइन: 0172-2715090",
+        "टोल-फ़्री हेल्पलाइन: 1800-2000-023",
+        "सिर्फ़ आपातकालीन मदद: 112"
+      ],
+      "grounded": null,
+      "disclaimer": "Vivus कोई सरकारी पोर्टल नहीं है। यह कुछ जमा नहीं करता।",
+      "aiConfigured": false
+    }
+  }
+}

@@ -16,6 +16,7 @@ import { PageHero } from "@/components/site/PageHero";
 import { FaqList } from "@/components/site/FaqList";
 import { JsonLd } from "@/components/site/JsonLd";
 import { ContactForm } from "@/components/contact/ContactForm";
+import { SahayakPanel } from "@/components/site/SahayakPanel";
 import { FAQ_ITEMS, FAQ_ITEMS_EN } from "@/lib/faq";
 import { localePath, type Lang } from "@/lib/i18n";
 import {
@@ -48,7 +49,7 @@ const COPY = {
     heroEyebrow: "मदद और संपर्क",
     heroTitle: "अटक जाएँ तो यहाँ से रास्ता मिलेगा।",
     heroLead:
-      "पहले सरकारी हेल्पलाइन के नंबर देखिए, फिर आम सवालों के जवाब, और नीचे Vivus टीम को संदेश भेजने का फ़ॉर्म। हर संदेश का अपना संदर्भ नंबर मिलता है।",
+      "पहले सरकारी हेल्पलाइन के नंबर देखिए, फिर Vivus सहायक से सवाल पूछिए, आम सवालों के जवाब पढ़िए, और नीचे Vivus टीम को संदेश भेजने का फ़ॉर्म। हर संदेश का अपना संदर्भ नंबर मिलता है।",
     crumb: "मदद",
     helpEyebrow: "पहले फ़ोन कीजिए",
     helpTitle: "सरकारी हेल्पलाइन के नंबर",
@@ -105,7 +106,7 @@ const COPY = {
     heroEyebrow: "Help & contact",
     heroTitle: "If you are stuck, you will find a way forward here.",
     heroLead:
-      "First see the government helpline numbers, then answers to common questions, and below, a form to message the Vivus team. Every message gets its own reference number.",
+      "First see the government helpline numbers, then ask the Vivus Sahayak helper, read answers to common questions, and below, a form to message the Vivus team. Every message gets its own reference number.",
     crumb: "Help",
     helpEyebrow: "Call first",
     helpTitle: "Government helpline numbers",
@@ -257,6 +258,12 @@ export function HelpContent({ lang }: { lang: Lang }) {
               </ul>
             </div>
           </div>
+        </div>
+      </section>
+
+      <section className="section section-white" id="sahayak">
+        <div className="container">
+          <SahayakPanel lang={lang} />
         </div>
       </section>
 

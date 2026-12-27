@@ -142,10 +142,12 @@ function browserErrorMessage(code: string, lang: Lang): string {
  */
 export function useVoiceInput(options: {
   serverStt: boolean;
+  /** When true, the clip is first sent to Dictate (cleaned text); Saaras is the fallback. */
+  serverDictate?: boolean;
   onTranscript: (text: string) => void;
   lang?: Lang;
 }) {
-  const { serverStt, onTranscript, lang = "hi" } = options;
+  const { serverStt, serverDictate = false, onTranscript, lang = "hi" } = options;
   const e = VOICE_ERRORS[lang];
   const [state, setState] = useState<VoiceState>("idle");
   const [seconds, setSeconds] = useState(0);
@@ -268,24 +270,68 @@ export function useVoiceInput(options: {
       }
       setState("processing");
       try {
-        const form = new FormData();
         const ext = type === "audio/mp4" ? "m4a" : type === "audio/ogg" ? "ogg" : "webm";
-        form.append("file", new File([blob], `voice.${ext}`, { type }));
-        form.append("lang", lang);
-        const res = await fetch("/api/ai/transcribe", {
-          method: "POST",
-          body: form,
-          headers: { Accept: "application/json" },
-        });
-        const data = (await res.json().catch(() => null)) as
-          | { ok?: boolean; transcript?: string; error?: string }
-          | null;
+        const buildForm = () => {
+          const form = new FormData();
+          form.append("file", new File([blob], `voice.${ext}`, { type }));
+          form.append("lang", lang);
+          return form;
+        };
+        type TranscriptBody = { ok?: boolean; transcript?: string; error?: string } | null;
+
+        let text = "";
+        let canFallback = true;
+        let lastThrew = false;
+
+        // 1) Dictate v1 (cleaned voice notes, Haryana pension vocabulary).
+        if (serverDictate) {
+          try {
+            const res = await fetch("/api/ai/dictate", {
+              method: "POST",
+              body: buildForm(),
+              headers: { Accept: "application/json" },
+            });
+            const data = (await res.json().catch(() => null)) as TranscriptBody;
+            if (!mountedRef.current) return;
+            if (res.ok && typeof data?.transcript === "string" && data.transcript.trim()) {
+              text = data.transcript.trim();
+            } else if (res.status === 429 || res.status === 413 || res.status === 415) {
+              // Rate-limited or rejected clip: do not double-send it to Saaras.
+              canFallback = false;
+            }
+          } catch {
+            // Network problem or Dictate unavailable — Saaras below gets a turn.
+            lastThrew = true;
+          }
+        }
+
+        // 2) Saaras v4 fallback (also the only server path when Dictate is off).
+        if (!text && canFallback) {
+          lastThrew = false;
+          try {
+            const res = await fetch("/api/ai/transcribe", {
+              method: "POST",
+              body: buildForm(),
+              headers: { Accept: "application/json" },
+            });
+            const data = (await res.json().catch(() => null)) as TranscriptBody;
+            if (!mountedRef.current) return;
+            if (res.ok && typeof data?.transcript === "string" && data.transcript.trim()) {
+              text = data.transcript.trim();
+            }
+          } catch {
+            lastThrew = true;
+          }
+        }
+
         if (!mountedRef.current) return;
-        if (res.ok && data?.transcript) {
+        if (text) {
           setSeconds(0);
           setState("idle");
           setError("");
-          onTranscriptRef.current(data.transcript);
+          onTranscriptRef.current(text);
+        } else if (lastThrew) {
+          fail(e.uploadFailed);
         } else {
           // The server answers in Hindi; show a message in the page language.
           fail(e.notUnderstood);
@@ -318,7 +364,7 @@ export function useVoiceInput(options: {
       stream.getTracks().forEach((t) => t.stop());
       fail(e.recordingStartFailed);
     }
-  }, [clearTimer, fail, startTimer, e, lang]);
+  }, [clearTimer, fail, startTimer, e, lang, serverDictate]);
 
   const startBrowserRecognition = useCallback(() => {
     const Ctor = getBrowserRecognition();

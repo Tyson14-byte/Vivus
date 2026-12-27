@@ -71,7 +71,7 @@ const DATA_CARDS = [
       title: "काग़ज़ की फ़ोटो — सिर्फ़ आपकी स्क्रीन पर",
       body: [
         "फ़ोटो चुनने पर वह आपके ही ब्राउज़र में जाँची जाती है (असली JPG, PNG या WebP है या नहीं) और फिर कैनवास पर दोबारा बनाई जाती है।",
-        "इस दौरान फ़ोटो का EXIF/GPS जैसा छिपा डेटा हट जाता है और फ़ाइल हल्की हो जाती है। फ़ोटो किसी सर्वर पर अपलोड नहीं होती।",
+        "इस दौरान फ़ोटो का EXIF/GPS जैसा छिपा डेटा हट जाता है और फ़ाइल हल्की हो जाती है। फ़ोटो अपने आप किसी सर्वर पर अपलोड नहीं होती — केस पेज पर “AI से पढ़वाइए” दबाने पर ही वह Sarvam को जाती है।",
       ],
       foot: "इसलिए फ़ोटो में दिखने वाली जानकारी को कार्यालय जाने से पहले अपने फ़ोन पर ही मिलाकर देखिए।",
     },
@@ -79,7 +79,7 @@ const DATA_CARDS = [
       title: "Photos of papers — on your screen only",
       body: [
         "When you pick a photo, it is checked inside your own browser (whether it is a real JPG, PNG or WebP) and then redrawn on a canvas.",
-        "In the process, hidden data such as EXIF/GPS is removed and the file becomes lighter. The photo is never uploaded to any server.",
+        "In the process, hidden data such as EXIF/GPS is removed and the file becomes lighter. The photo is never uploaded by itself — it goes to Sarvam only when you press “Read with AI” on the case page.",
       ],
       foot: "So check the details visible in the photo on your own phone before going to the office.",
     },
@@ -197,17 +197,67 @@ const AI_LAYERS = [
   {
     hi: {
       when: "सर्वर की आवाज़ सेवा चालू हो और आप माइक दबाएँ",
-      where: "Sarvam AI (api.sarvam.ai) — केवल आपके 30 सेकंड तक के ऑडियो क्लिप के साथ।",
+      where:
+        "Sarvam AI (api.sarvam.ai) — केवल आपके 30 सेकंड तक के ऑडियो क्लिप के साथ (Dictate, या उसके बाद Saaras)।",
       what: "आपका ऑडियो और उससे बना टेक्स्ट, जिससे सिर्फ़ जानकारी के मसौदे निकलते हैं।",
       control:
-        "Sarvam कुंजी सेट न होने पर यह रास्ता बंद रहता है। जो जानकारी निकलती है, वह आपकी स्क्रीन पर दिखती है और आपकी मंज़ूरी के बिना आगे नहीं बढ़ती।",
+        "Sarvam कुंजी सेट न होने पर यह रास्ता बंद रहता है और ब्राउज़र की आवाज़ पहचान चलती है। जो जानकारी निकलती है, वह आपकी स्क्रीन पर दिखती है और आपकी मंज़ूरी के बिना आगे नहीं बढ़ती।",
     },
     en: {
       when: "When the server voice service is on and you press the mic",
-      where: "Sarvam AI (api.sarvam.ai) — with only your audio clip of up to 30 seconds.",
+      where:
+        "Sarvam AI (api.sarvam.ai) — with only your audio clip of up to 30 seconds (Dictate, or Saaras after it).",
       what: "Your audio and the text made from it, from which only draft details are extracted.",
       control:
-        "If the Sarvam key is not set, this route stays switched off. Whatever is extracted appears on your screen and does not move ahead without your approval.",
+        "If the Sarvam key is not set, this route stays switched off and browser voice recognition is used. Whatever is extracted appears on your screen and does not move ahead without your approval.",
+    },
+  },
+  {
+    hi: {
+      when: "काग़ज़ की फ़ोटो पर “AI से पढ़वाइए” दबाने पर",
+      where: "Sarvam AI (api.sarvam.ai) — Document AI को फ़ोटो (JPG/PNG, 8 MB तक) और भाषा; फिर काग़ज़ के प्रकार व स्थिति का छोटा सारांश Sarvam Prism को एक AI संकेत के लिए।",
+      what: "फ़ोटो और उससे निकला जानकारी का मसौदा (नाम, उम्र, गाँव, PPP नंबर, योजना, स्थिति), भरोसे के अंक और AI की राय।",
+      control:
+        "बटन दबाने से पहले फ़ोटो कहीं नहीं जाती और Vivus उसे सेव नहीं करता। मसौदा सिर्फ़ स्क्रीन पर दिखता है और आपके “भरिए” दबाने पर ही फ़ॉर्म में भरता है; AI की राय सिर्फ़ संकेत है।",
+    },
+    en: {
+      when: "When you press “Read with AI” on a photo of a paper",
+      where: "Sarvam AI (api.sarvam.ai) — Document AI gets the photo (JPG/PNG, up to 8 MB) and the language; then a short summary of the paper’s kind and status goes to Sarvam Prism for an AI hint.",
+      what: "The photo and the draft details read from it (name, age, village, PPP number, scheme, status), confidence scores and the AI hint.",
+      control:
+        "The photo goes nowhere until you press the button, and Vivus does not save it. The draft only appears on screen and fills the form only when you press “Fill these details”; the AI hint is only a hint.",
+    },
+  },
+  {
+    hi: {
+      when: "काग़ज़ या पत्र का अनुवाद माँगने पर",
+      where: "Sarvam AI (api.sarvam.ai) — Mayura / Sarvam Translate, सिर्फ़ आपके चिपकाए पाठ के साथ।",
+      what: "अनुवाद के लिए चिपकाया गया पाठ और उसका अनुवाद।",
+      control:
+        "अनुवाद वैकल्पिक है, केस में सेव नहीं होता और फ़ॉर्म में अपने आप नहीं भरता। कार्यालय में मूल काग़ज़ ही मान्य है।",
+    },
+    en: {
+      when: "When you ask for a translation of a paper or letter",
+      where: "Sarvam AI (api.sarvam.ai) — Mayura / Sarvam Translate, with only the text you pasted.",
+      what: "The pasted text and its translation.",
+      control:
+        "Translation is optional, is not saved in the case and is never filled into the form automatically. At the office, the original paper is what counts.",
+    },
+  },
+  {
+    hi: {
+      when: "Vivus सहायक से सवाल पूछने पर",
+      where: "Sarvam AI (api.sarvam.ai) — आपका सवाल embeddings के लिए और ढूँढ़े गए Vivus के पन्नों के अंश Sarvam 105B को।",
+      what: "आपका सवाल और जवाब; ढूँढ़ने के लिए इस्तेमाल हुए Vivus के अपने सवाल-जवाब और सुरक्षा पन्ने।",
+      control:
+        "सहायक सिर्फ़ Vivus के प्रकाशित पन्नों से जवाब देता है, स्रोत दिखाता है और न मिलने पर साफ़ कह देता है। सवाल केस में सेव नहीं होता।",
+    },
+    en: {
+      when: "When you ask the Vivus Sahayak helper a question",
+      where: "Sarvam AI (api.sarvam.ai) — your question for embeddings, and the matching excerpts from Vivus’s own pages for Sarvam 105B.",
+      what: "Your question and the answer; Vivus’s own FAQ and safety pages used for retrieval.",
+      control:
+        "The helper answers only from Vivus’s published pages, shows its sources and says so plainly when nothing matches. Your question is not saved in the case.",
     },
   },
   {
