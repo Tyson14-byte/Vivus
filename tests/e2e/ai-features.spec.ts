@@ -464,4 +464,69 @@ test.describe("when the server reports capabilities (mocked status)", () => {
     await expectNoHorizontalOverflow(page, "/case upload @360px (AI on, before pressing)");
     expect(errors).toEqual([]);
   });
+
+  test("/case story structuring fills AI fields in the browser, applies numeric age, and never lets a misread phone replace the local one", async ({
+    page,
+  }) => {
+    const errors = collectErrors(page);
+    await page.route("**/api/ai/status", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          ok: true,
+          // Voice capabilities off so the test only exercises story structuring.
+          capabilities: { ...ON_CAPS, stt: false, dictate: false, tts: false },
+        }),
+      }),
+    );
+    const structBodies: unknown[] = [];
+    await page.route("**/api/ai/structure", async (route) => {
+      structBodies.push(route.request().postDataJSON());
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          ok: true,
+          fields: {
+            fullName: "कमला देवी",
+            guardianName: "रामेश्वर सिंह",
+            // The API returns age as a JSON number, not a string.
+            age: 70,
+            village: "आदमपुर",
+            district: "हिसार",
+            pppId: "112233445",
+            pensionType: "वृद्धावस्था पेंशन",
+            // Misread by one digit — must be ignored in favour of the local regex.
+            phone: "9876501234",
+          },
+        }),
+      });
+    });
+
+    const story =
+      "मेरा नाम कमला देवी है। मेरे पति रामेश्वर सिंह हैं। मैं गाँव आदमपुर, ज़िला हिसार में रहती हूँ। मेरी उम्र 70 साल है। मेरा मोबाइल नंबर 9812345678 है। मेरा परिवार पहचान पत्र नंबर 112233445 है। मेरी वृद्धावस्था पेंशन रुक गई है।";
+    await page.goto("/case");
+    await page.fill("#story-text", story);
+    await page.getByRole("button", { name: "आगे बढ़िए", exact: true }).click();
+    await expect(page.locator(".case-step--document")).toBeVisible();
+    expect(structBodies).toEqual([{ transcript: story, lang: "hi" }]);
+
+    await page.getByRole("button", { name: "बिना काग़ज़ आगे बढ़िए" }).click();
+    await expect(page.locator(".case-step--facts")).toBeVisible();
+
+    // AI filled the guardian name and the numeric age.
+    await expect(page.locator('.fact-row[data-field="guardianName"] .fact-value')).toHaveText(
+      "रामेश्वर सिंह",
+    );
+    await expect(page.locator('.fact-row[data-field="age"] .fact-value')).toHaveText("70");
+    await expect(page.locator('.fact-row[data-field="district"] .fact-value')).toHaveText("हिसार");
+    // The local regex phone wins over the AI's misread number.
+    await expect(page.locator('.fact-row[data-field="phone"] .fact-value')).toHaveText("9812345678");
+    await expect(page.locator(".case-step--facts")).not.toContainText("9876501234");
+
+    await page.evaluate(() => document.fonts.ready);
+    await expectNoHorizontalOverflow(page, "/case facts @360px (AI structure mocked)");
+    expect(errors).toEqual([]);
+  });
 });

@@ -6,7 +6,7 @@ import { AlertTriangle, Check, Info, Loader2, ShieldCheck } from "lucide-react";
 import { NO_AI_CAPABILITIES, type AiCapabilities } from "@/lib/ai/capabilities";
 import { CASE_COPY } from "@/lib/case/copy";
 import { addDays, toDateInput } from "@/lib/case/format";
-import { detectsMismatch, extractStoryFields } from "@/lib/case/parser";
+import { applyAiStoryFields, detectsMismatch, extractStoryFields } from "@/lib/case/parser";
 import { stageAfterOutcome } from "@/lib/case/rules";
 import {
   SAMPLE_FIELDS,
@@ -25,7 +25,6 @@ import {
 import {
   EMPTY_FIELDS,
   FIELD_KEYS,
-  PENSION_TYPES,
   type CaseFields,
   type CaseStage,
   type CaseState,
@@ -194,8 +193,6 @@ export function CaseApp({ lang = "hi" }: { lang?: Lang }) {
       for (const key of FIELD_KEYS) {
         if (fields[key].trim()) sources[key] = "voice";
       }
-      let structuredByAI = false;
-
       if (caps.structure) {
         try {
           const res = await fetch("/api/ai/structure", {
@@ -204,31 +201,15 @@ export function CaseApp({ lang = "hi" }: { lang?: Lang }) {
             body: JSON.stringify({ transcript: clean, lang }),
           });
           if (res.ok) {
-            const data = (await res.json()) as { fields?: Record<string, unknown> };
-            const aiFields = data.fields;
-            if (aiFields && typeof aiFields === "object") {
-              for (const key of FIELD_KEYS) {
-                const raw = aiFields[key];
-                if (typeof raw !== "string") continue;
-                const value = raw.normalize("NFKC").trim().slice(0, 120);
-                if (!value) continue;
-                if (
-                  key === "pensionType" &&
-                  !PENSION_TYPES.includes(value as (typeof PENSION_TYPES)[number])
-                ) {
-                  continue;
-                }
-                fields[key] = value;
-                sources[key] = "voice";
-                structuredByAI = true;
-              }
-            }
+            const data = (await res.json()) as { fields?: unknown };
+            const merged = applyAiStoryFields(fields, sources, data.fields, clean);
+            return merged;
           }
         } catch {
           // Local extraction below stays valid.
         }
       }
-      return { fields, sources, structuredByAI };
+      return { fields, sources, structuredByAI: false };
     },
     [caps.structure, lang],
   );

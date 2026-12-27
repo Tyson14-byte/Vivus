@@ -2,7 +2,7 @@
 
 Vivus uses the Sarvam AI suite through the official `sarvamai` SDK (pinned at `1.1.25`), **server-side only**. Every Sarvam feature is optional and opt-in: when `SARVAM_API_KEY` is empty, `/api/ai/status` reports every capability as `false`, all AI routes return `503 AI_NOT_CONFIGURED` before touching the network, and the UI shows its local fallback. Nothing in the product depends on AI to work.
 
-> **Verification status (honest):** all code, wiring, unit tests and key-less E2E tests are complete and passing locally. **No live Sarvam request has been made yet** because no API key was available while building. Request fields, model ids and response shapes were written against the installed SDK’s TypeScript types and the Sarvam documentation (`https://docs.sarvam.ai`). Run the [live smoke checklist](#live-smoke-checklist-once-a-key-is-provided) as soon as a key is provided, before any public launch.
+> **Verification status (honest, updated 27 Dec 2026):** a real `SARVAM_API_KEY` was provided after the first build and a **live smoke test against the real Sarvam API on localhost passed** for every feature in the table below, including a headless-Chrome walkthrough of `/case` (story structuring → translate panel → upload → Document AI review → fill → Prism mismatch advisory). Three real issues were found live and fixed (story-structuring prompt, numeric `age` merge + phone/PPP guard, local PPP regex) — see §7 for the exact record and for what is **still unverified** (`402` empty credits, `401/403` bad key, `429` busy, 402/401 through the browser UI, voice-agent dashboard, dubbing, speakers judged by ear). The unit tests still stub the network and E2E still runs with `SARVAM_API_KEY=""`.
 
 ---
 
@@ -10,15 +10,15 @@ Vivus uses the Sarvam AI suite through the official `sarvamai` SDK (pinned at `1
 
 | Sarvam suite piece | What Vivus uses it for | Model / SDK call (API path) | Server route | Where the user sees it | Status |
 | --- | --- | --- | --- | --- | --- |
-| **Sarvam 105B** | Story → structured draft fields (JSON schema); Sahayak answer generation from retrieved pages | `sarvam-105b` · `client.chat.completionsV2` (`POST /v2/chat/completions`) | `/api/ai/structure`, `/api/ai/ask` | Start step (pre-fills fields, local parser is the fallback); Sahayak answer on Help page | Built; not live-tested |
-| **Token Factory** | Embeddings for Sahayak retrieval; also the place the operator manages the API key and credits | `embeddinggemma-2` · `client.fetch("/v2/embeddings")` (POST; ≤32 inputs, ≤6 000 chars each, 768-dim query prefix `task: search result \| query: …`, document prefix `title: … \| text: …`) | `/api/ai/ask` | Sahayak on `/madad`, `/en/madad` | Built; not live-tested |
-| **Sarvam Prism** | Two fixed, server-defined decision questions: `mismatch` (does the story clearly say “alive, wrongly marked dead”?) and `document` (which kind of paper is it?) | `sarvam-prism` · `client.decisions.create` (`POST /v2/systemone`) | `/api/ai/decide` | Facts step advisory line (only when mismatch is detected and confidence ≥ 0.9); Document step paper-kind hint | Built; not live-tested |
-| **Saaras** | Speech-to-text fallback when Dictate is unavailable or fails | `saaras:v4` · `client.speechToText.transcribe` (`POST /speech-to-text`) | `/api/ai/transcribe` | Start step microphone (via `useVoice`) | Built; not live-tested |
-| **Bulbul** | Read-aloud of the generated application letter, Sahayak’s translated text and case text | `bulbul:v4-flash` · `client.textToSpeech.convert` (`POST /text-to-speech`, WAV 22 050 Hz, pace 0.9, preprocessing on) | `/api/ai/speak` | “सुनिए / Listen” on the application letter and the translate panel | Built; not live-tested |
-| **Dictate** | Primary voice input: cleans the spoken story with a Haryana pension vocabulary (`vocabulary`, `context`, style `clean`); returns raw transcript when cleanup degrades | `dictate-v1` · `client.dictate.transcribe` (`POST /v2/dictate`) | `/api/ai/dictate` | Start step microphone — tried before Saaras when configured | Built; not live-tested |
-| **Mayura / Sarvam Translate** | Translate a pasted paper or letter into the other language, chunked; Mayura auto-detects the source, `sarvam-translate:v1` requires an explicit source | `mayura:v1`, `sarvam-translate:v1` · `client.text.translate` (`POST /translate`) | `/api/ai/translate` | “काग़ज़ या पत्र समझिए — अनुवाद कीजिए / Understand a paper or letter — translate it” panel at the bottom of the document step | Built; not live-tested |
-| **Document AI** | Optional “read the paper with AI”: image → extract job → draft fields, per-field confidence, “deceased” mention flag, pages | `sarvam-vision-v1` · `client.docAi.extract` (`POST /doc-ai/v1/job/extract`), `getStatus` (`GET …/status`), `getResults` (`GET …/results`) | `POST /api/ai/document`, `GET /api/ai/document?jobId=` | “काग़ज़ AI से पढ़वाइए / Read the paper with AI” card in the document step (review → *fill* / *discard*) | Built; not live-tested |
-| **Voice Agents** | Tool webhook for an operator-configured outbound/inbound agent; reviewed agent prompts, tools and knowledge base | HTTP tool call from the Sarvam dashboard to Vivus (no SDK call) | `POST /api/voice/tool` | Not in the web UI — a phone agent the operator sets up in the Sarvam dashboard | Webhook built + tested with a secret; **no live agent deployed** |
+| **Sarvam 105B** | Story → structured draft fields (JSON schema); Sahayak answer generation from retrieved pages | `sarvam-105b` · `client.chat.completionsV2` (`POST /v2/chat/completions`) | `/api/ai/structure`, `/api/ai/ask` | Start step (pre-fills fields, local parser is the fallback); Sahayak answer on Help page | Built; **live-verified 27 Dec 2026** |
+| **Token Factory** | Embeddings for Sahayak retrieval; also the place the operator manages the API key and credits | `embeddinggemma-2` · `client.fetch("/v2/embeddings")` (POST; ≤32 inputs, ≤6 000 chars each, 768-dim query prefix `task: search result \| query: …`, document prefix `title: … \| text: …`) | `/api/ai/ask` | Sahayak on `/madad`, `/en/madad` | Built; **live-verified 27 Dec 2026** (768-dim embeddings + grounded answer) |
+| **Sarvam Prism** | Two fixed, server-defined decision questions: `mismatch` (does the story clearly say “alive, wrongly marked dead”?) and `document` (which kind of paper is it?) | `sarvam-prism` · `client.decisions.create` (`POST /v2/systemone`) | `/api/ai/decide` | Facts step advisory line (only when mismatch is detected and confidence ≥ 0.9); Document step paper-kind hint | Built; **live-verified 27 Dec 2026** |
+| **Saaras** | Speech-to-text fallback when Dictate is unavailable or fails | `saaras:v4` · `client.speechToText.transcribe` (`POST /speech-to-text`) | `/api/ai/transcribe` | Start step microphone (via `useVoice`) | Built; **live-verified 27 Dec 2026** |
+| **Bulbul** | Read-aloud of the generated application letter, Sahayak’s translated text and case text | `bulbul:v4-flash` · `client.textToSpeech.convert` (`POST /text-to-speech`, WAV 22 050 Hz, pace 0.9, preprocessing on) | `/api/ai/speak` | “सुनिए / Listen” on the application letter and the translate panel | Built; **live-verified 27 Dec 2026** |
+| **Dictate** | Primary voice input: cleans the spoken story with a Haryana pension vocabulary (`vocabulary`, `context`, style `clean`); returns raw transcript when cleanup degrades | `dictate-v1` · `client.dictate.transcribe` (`POST /v2/dictate`) | `/api/ai/dictate` | Start step microphone — tried before Saaras when configured | Built; **live-verified 27 Dec 2026** |
+| **Mayura / Sarvam Translate** | Translate a pasted paper or letter into the other language, chunked; Mayura auto-detects the source, `sarvam-translate:v1` requires an explicit source | `mayura:v1`, `sarvam-translate:v1` · `client.text.translate` (`POST /translate`) | `/api/ai/translate` | “काग़ज़ या पत्र समझिए — अनुवाद कीजिए / Understand a paper or letter — translate it” panel at the bottom of the document step | Built; **live-verified 27 Dec 2026** |
+| **Document AI** | Optional “read the paper with AI”: image → extract job → draft fields, per-field confidence, “deceased” mention flag, pages | `sarvam-vision-v1` · `client.docAi.extract` (`POST /doc-ai/v1/job/extract`), `getStatus` (`GET …/status`), `getResults` (`GET …/results`) | `POST /api/ai/document`, `GET /api/ai/document?jobId=` | “काग़ज़ AI से पढ़वाइए / Read the paper with AI” card in the document step (review → *fill* / *discard*) | Built; **live-verified 27 Dec 2026** |
+| **Voice Agents** | Tool webhook for an operator-configured outbound/inbound agent; reviewed agent prompts, tools and knowledge base | HTTP tool call from the Sarvam dashboard to Vivus (no SDK call) | `POST /api/voice/tool` | Not in the web UI — a phone agent the operator sets up in the Sarvam dashboard | Webhook built + **live-verified** with a secret; **no live agent deployed** |
 | **Content Studio** | Promotion playbook for short videos: scripts, rules, production steps | No public API used | — | Not in the app | Playbook only (`sarvam/content-studio/`) |
 | **Cowork** (Sarvam Indus Cowork) | Back-office playbook: what an operator assistant may and may not do | Invite-only, no public API | — | Not in the app | Playbook only (`sarvam/cowork/`) |
 | **Dubbing** | Operator-only helper to dub one public short video and download the result | `client.dubbing.create` / `start` / `getLiveStatus` / `getExportStatus`, then `PUT` to the returned upload URL | none (CLI script) | Not in the app | Script built + linted; **not run live** (`npm run dub:shorts`) |
@@ -76,7 +76,7 @@ Every `/api/ai/*` route: same-origin check for writes (`Origin`/`Sec-Fetch-Site`
 | `dictateAudio` | `dictate-v1` | `mode: "transcribe"`, `style: { preset: "clean" }`, `vocabulary` (`{ word }` entries, Haryana pension terms) and `context` (topic text, not instructions). `degraded != null` → raw `transcript` used with `fallback: true`; both empty → `502`. Timeout 45 s. |
 | `synthesizeSpeech` | `bulbul:v4-flash` | `output_audio_codec: "wav"`, `speech_sample_rate: 22050`, `pace: 0.9`, `temperature: 0.4`, `enable_preprocessing: true`; requires `audios[0]` base64 of plausible size (≥ 100 chars, decoded 44 B – 15 MB). |
 | `chatText` | `sarvam-105b` | Defaults `temperature: 0.1`, `reasoning_effort: "low"`, `max_tokens: 1200`; empty content → caller-supplied Hindi `AI_BAD_RESPONSE` message. |
-| `structureStory` | `sarvam-105b` | `response_format` JSON schema (`strict: true`, `additionalProperties: false`), `temperature: 0`, `max_tokens: 1800`; output re-parsed with `zod`. |
+| `structureStory` | `sarvam-105b` | `response_format` JSON schema (`strict: true`, `additionalProperties: false`), `temperature: 0`, `reasoning_effort: "low"`, `max_tokens: 1800`; output re-parsed with `zod`. System prompt = `structureSystemPrompt(lang)`: a per-language worked example plus the canonical scheme map (added after live calls without them returned all nulls / missed the scheme; verified live in Hindi and English). `age` is returned as a JSON number, other fields as strings or null. |
 | `translateText` | `mayura:v1` / `sarvam-translate:v1` | Chunks on sentence boundaries (≤ 900 chars for Mayura, ≤ 1 800 for Sarvam Translate; > 6 chunks → `413`); Mayura is called with `source_language_code: "auto"`; `sarvam-translate:v1` with `auto` → `400`; same explicit source and target → text returned trimmed with `chunks: 0` and no API call; joined result ≤ 12 000 chars. |
 | `extractDocument` | `sarvam-vision-v1` | Multipart with server-fixed JSON `schema`, `instructions`, `mode: "basic"`, `output_format: "json"`, `language` `hi-IN`/`en-IN`; `maxRetries: 0`, timeout 60 s; job id must match the poll pattern or → `502`. |
 | `getDocumentJob` | `sarvam-vision-v1` | `getStatus` first; `pending`/`running` or unknown → `processing` (no results call); `failed`/`rejected` → empty extraction (no results call); `completed` / `partially_completed` → `getResults`; a `409` from results is treated as still processing. |
@@ -85,9 +85,10 @@ Every `/api/ai/*` route: same-origin check for writes (`Origin`/`Sec-Fetch-Site`
 
 ### Helper shields around AI output
 
+- **Story structuring merge in the browser** (`applyAiStoryFields` in `src/lib/case/parser.ts`): AI text fields and numeric `age` refine the deterministic local parse (the user still confirms every field). `pensionType` must be a canonical scheme key. `phone` and `pppId` **never** override a value the local regex already read, and an AI identifier is accepted only when the exact digits/characters appear in the normalised transcript (`verifyAiIdentifier`). This guard is load-bearing: in live tests `sarvam-105b` returned `9812345698` for a spoken `9812345678` in two separate runs. Malformed AI output is ignored and the local parse survives. The deterministic local PPP regex now also accepts Hindi number words (`नंबर`, `नम्बर`, `संख्या`, `नं॰`) after the marker — found live when “परिवार आईडी नंबर 123456789012” was not captured.
 - **Document AI extraction** (`parseDocAiExtract`): maps only the eight fixed fields (`member_name`, `guardian_name`, `age`, `village`, `district`, `family_id_number`, `pension_scheme`, `status_text`); converts Devanagari digits; cleans control characters; caps lengths (name 80, age 3, village/district 120); maps the scheme to a canonical Hindi key (`वृद्धावस्था पेंशन`, `विधवा पेंशन`, `दिव्यांग पेंशन`) or leaves it blank; never extracts a phone number; confidence is clamped to 0–1 and rounded to 3 decimals. `deceasedMention` matches “मृत”, “deceased”, “expired” as words, so “अमृत” does not trigger it.
 - **Sahayak grounding** (`src/lib/ai/sahayak.ts`): corpus = the published FAQ (`FAQ_ITEMS` / `FAQ_ITEMS_EN`) + four safety notes per language (`src/lib/ai/knowledge.ts`). Question is trimmed to 400 chars, embedded with the query prefix; corpus embeddings are cached in memory per language. If the top cosine score is below `0.42`, the API returns `grounded: false` and makes **no** chat call. Otherwise Sarvam 105B is asked to answer only from the four retrieved sources and cite them as `[doc-id]`. `parseSahayakAnswer` keeps only citations that are in the allowed set, strips markdown and remaining bracket tokens, caps the answer at 900 chars; `INSUFFICIENT`, an empty answer or no valid citation → `grounded: false`. On the client, a grounded answer always shows its source links and disclaimer; the model’s uncited text is never shown.
-- **Prompt-injection surface:** story text, paper text, document extractions and questions are treated as data; the Prism question sets are fixed server-side; Sahayak answers only from retrieved published pages; tool replies for voice agents are deterministic functions of published content.
+- **Prompt-injection surface:** story text, paper text, document extractions and questions are treated as data; the Prism question sets are fixed server-side; Sahayak answers only from retrieved published pages; tool replies for voice agents are deterministic functions of published content. Live observation: an unrelated question (“Who won the 1994 cricket match in Kanpur?”) scored `topScore: 0.567` — above the `0.42` pre-filter — and the model correctly returned `INSUFFICIENT`, so the API answered `grounded: false` with no text. The threshold is a cost-saving pre-filter; the citation/`INSUFFICIENT` check is the actual gate.
 
 ---
 
@@ -145,30 +146,67 @@ Operator CLI, never imported by the app. `npm run dub:shorts -- --video ./short.
 
 ---
 
-## 7. Live smoke checklist (once a key is provided)
+## 7. Live smoke test — record and remaining checks
 
-Set `SARVAM_API_KEY` in `.env.local` (never commit it), restart the dev/prod server, then:
+### Verified live on 27 Dec 2026 (real key, localhost, production build)
 
-1. `curl -s http://localhost:3000/api/ai/status` → every capability `true` (and `provider: "sarvam"`). If the key is wrong, the first call below returns `503 AI_AUTH`; if credits are empty, `402 AI_NO_CREDITS`.
-2. `/case` → press the microphone and say one sentence → check the transcript appears (Dictate). Temporarily unset nothing; if Dictate fails with `429`/`413`/`415` the client falls back to Saaras; a `402`/`503` stops cleanly with a message.
-3. Story step → “आगे बढ़िए” → fields pre-fill; confirm the pension scheme, village and district are correct and that any wrong AI value is marked as changed when you correct it.
-4. Document step → upload a photo → press **“काग़ज़ AI से पढ़वाइए”** → the job completes within 75 s, draft fields and confidence show, “भरिए” fills the form and “छोड़िए” discards. Confirm the `deceasedMention` flag on a sample marked “मृत”.
-5. Translate panel → paste a Hindi sentence on `/case` → English translation appears and “Listen” plays Bulbul audio; repeat on `/en/case` in the other direction.
-6. Facts step with a sample case → the Prism advisory line appears only with the mismatch story and confidence ≥ 90 % (check the `data-confident` attribute).
-7. Help page → ask “मेरी जानकारी कहाँ रहती है?” → grounded answer with `/madad#faq` source and disclaimer; ask an unrelated question → the “not found on Vivus’s pages” box, no made-up answer.
-8. With `VOICE_AGENT_TOOL_SECRET` set: `curl -s -X POST http://localhost:3000/api/voice/tool -H 'content-type: application/json' -H "authorization: Bearer $VOICE_AGENT_TOOL_SECRET" -d '{"action":"faq","lang":"hi","query":"क्या काग़ज़ मुफ़्त है"}'` → grounded reply; without the header → `401`; with the env var unset → `503`.
-9. Check the server log contains no keys, user text or upstream bodies; then record the date and results of this smoke test in the commit message or a follow-up note.
-10. Only after 1–8 pass: consider enabling the Voice Agent in the Sarvam dashboard and running the dubbing script on one public video.
+Method: `SARVAM_API_KEY` in git-ignored `.env.local`, `npm run build && npm run start`; `curl` against the same-origin routes with `Origin: http://localhost:3000`; a headless-Chrome (Playwright) script against `/case`; and direct SDK calls for prompt iteration. The key, WAV files, sample PNG and scripts were kept under `/tmp` / `.env.local` and never committed.
+
+| # | Check | Live result |
+| --- | --- | --- |
+| 1 | `GET /api/ai/status` | `provider: "sarvam"`, all 10 capability booleans `true` (`voiceAgent` because a 48-char secret was set) |
+| 2 | Prism `mismatch` | `mismatch_likely`, probability 0.979, `confident: true`; in the browser walkthrough 98 %, `data-confident="true"` |
+| 3 | Prism `document` | Text naming the paper (“परिवार पंजीकरण पत्र … स्थिति: मृत”) → `doc_family_id`, 0.966, `confident: true`. Text containing only the Document AI field summary (`buildDocSignalText`) → `doc_unclear`, 0.438, `confident: false` (3/3 runs); the UI showed “AI इस बार पक्का संकेत नहीं दे सका” — honest and by design |
+| 4 | Mayura `mayura:v1` | Hindi → English and English → Hindi both accurate, `chunks: 1` |
+| 5 | Sarvam Translate `sarvam-translate:v1` | Explicit `en-IN` → `hi-IN` translated; `source: "auto"` → `400 VALIDATION_ERROR` with the Hindi validation message |
+| 6 | Bulbul `bulbul:v4-flash` | Hindi 516 356 bytes and English 316 484 bytes; `audio/wav`, RIFF PCM 16-bit mono 22 050 Hz; both default speakers accepted (quality not judged by ear) |
+| 7 | Dictate `dictate-v1` | Hindi WAV synthesized by Bulbul → transcript identical to the input text, `cleaned: true`; the `vocabulary` shape was accepted |
+| 8 | Saaras `saaras:v4` | Same Hindi WAV → identical Hindi transcript; English WAV → identical English transcript |
+| 9 | Sarvam 105B `structureStory` | **First run without a worked example:** Hindi returned 3/8 fields, English returned all nulls. **After adding `structureSystemPrompt` (per-language worked example + canonical scheme map):** route returned `fullName`, `guardianName`, `village`, `district`, `pensionType` correctly in both Hindi and English; a third story returned `age: 54` as a JSON number and the right scheme, `pppId: null`. The model misread the spoken phone once (`9812345698` for `9812345678`) and returned it correctly in another run — the client guard (§3) protects `phone`/`pppId` either way |
+| 10 | Document AI `sarvam-vision-v1` | 800×1100 PNG sample → `jobId` → two polls (~6 s) → `completed`. 7 fields with confidence 0.976–0.995, `statusText: "(Deceased)"`, `deceasedMention: true`, `pages: 1`, `phone: ""` (by design) |
+| 11 | Sahayak grounded | Hindi question → `grounded: true`, `sourceIds: ["hi-faq-3"]`, `topScore: 0.809`; English question → `grounded: true`, `["en-safety-1"]`, 0.782. Answers matched published copy including the opt-in photo wording |
+| 12 | Sahayak ungrounded | Irrelevant question → `grounded: false`, `answer: ""`, `sourceIds: []`, `topScore: 0.567` (above the pre-filter, refused by the model’s `INSUFFICIENT` → no text shown) |
+| 13 | `/api/voice/tool` | No secret / wrong secret → `401`; helplines (hi), checklist (en), grounded FAQ (hi), ungrounded FAQ (en) → `200`, expected `grounded` values and `aiConfigured: true` |
+| 14 | Browser walkthrough `/case` at 390 px (live server, headless Chrome) | Story → document step (live `/api/ai/structure`); translate panel (live Mayura, `(en-IN)` result + disclaimer); upload sample PNG → “काग़ज़ AI से पढ़वाइए” → review with 7 rows + confidence, deceased warning and the conservative Prism advisory; “यह जानकारी फ़ॉर्म में भरिए” → Facts step showed the paper fields (`age: "68"`, `phone` empty) and Prism mismatch advisory 98 %; **zero console/page errors**, no horizontal overflow (`scrollWidth 390`), calls were exactly `structure`, `translate`, `document` POST + 2 polls, `decide` ×2 |
+
+**Issues found live and fixed (each covered by new tests):**
+
+1. `sarvam-105b` returned all nulls without a worked example → added `structureSystemPrompt(lang)` with a per-language example and the canonical scheme map; verified live on the route.
+2. `CaseApp` skipped the JSON-number `age` from the API (`typeof raw !== "string"`) and let AI text override the deterministic local phone → extracted `applyAiStoryFields` + `verifyAiIdentifier` (numeric age applied; text fields refined; `pensionType` must be canonical; AI `phone`/`pppId` never override local values and are accepted only when they appear verbatim in the transcript).
+3. Local PPP regex missed “परिवार आईडी नंबर 123456789012” → added Hindi number words (`नंबर`, `नम्बर`, `संख्या`, `नं॰`) to the suffix group.
+
+New tests: `tests/unit/sarvam.test.ts` prompt assertions (88 tests in file); `tests/unit/case-parser.test.ts` `verifyAiIdentifier` + `applyAiStoryFields` + Hindi-“नंबर” PPP cases; `tests/e2e/ai-features.spec.ts` mocked-structure walkthrough proving number `age` applies and a misread AI phone is rejected in the real browser (10 AI E2E tests). Totals: **191 unit + 51 E2E**, all passing.
+
+### Still not verified live — check before/at launch
+
+- [ ] `402 AI_NO_CREDITS` against the real API (zero-credit key) and its message in the browser UI — unit-tested only; the never-retry rule is in code.
+- [ ] `401/403` bad-key path and `429` busy path against the live API — unit-tested only.
+- [ ] App-side `429 RATE_LIMITED` message in the UI (the limiter itself is unit-tested).
+- [ ] Bulbul voices judged by ear on real phones, both languages; `SARVAM_TTS_SPEAKER` override.
+- [ ] Real microphone recording through `MediaRecorder` (webm/opus) → Dictate/Saaras. The live audio test used a RIFF WAV generated by Bulbul, which both models accepted.
+- [ ] Sarvam Translate (`sarvam-translate:v1`) through the browser UI — verified through the route only.
+- [ ] Document AI on a real phone photo (lighting, angle, blur) and on multi-page papers — only a clean PNG sample was tested; the route accepts JPG/PNG only.
+- [ ] English `/en/case` UI walkthrough with a live key — route-level English verified; UI covered by mocked E2E only.
+- [ ] Sahayak threshold/top-k on a wider set of real Hindi/English questions, and embedding costs.
+- [ ] A live Sarvam Voice Agent in the dashboard calling `/api/voice/tool` (the webhook contract was exercised with curl); Content Studio and Cowork are playbooks only; `npm run dub:shorts` not run.
+- [ ] Load, latency and cost under concurrency; check the Sarvam dashboard usage after staging traffic.
+
+### Keeping the key safe
+
+- `.env.local` is git-ignored and never committed; do not paste keys into docs, tickets or `NEXT_PUBLIC_*`.
+- If a key has been shared in chat or logs, rotate it in the Sarvam dashboard, update env and restart. `GET /api/ai/status` only ever returns booleans.
+- The live smoke scripts and sample files live under `/tmp`, not in the repo.
 
 ---
 
-## 8. Known limitations and things to re-check when live
+## 8. Known limitations and things to re-check
 
-- **Response-shape drift:** responses were validated only against the SDK types; if Sarvam changes a field (for example `SystemOneAnswer` or Document AI `annotations`), the mappers may return `AI_BAD_RESPONSE` or empty fields. The unit tests document the exact shapes assumed.
-- **Dictate vocabulary format:** the vocabulary sent is an array of `{ word }` objects; confirm against the live API that this is the accepted shape (a rejection surfaces as `AI_UPSTREAM`).
-- **Speakers:** `aparna_hi_customer` and `simran_en_customer` are the documented customer-persona defaults at the time of writing; confirm both with a live key, or set `SARVAM_TTS_SPEAKER`.
-- **Embeddings endpoint:** called through `client.fetch("/v2/embeddings")` because the SDK version pinned here has no typed embeddings resource; vector compatibility between query and corpus vectors produced by the same model is assumed.
-- **Sahayak threshold** (`0.42`) and top-4 retrieval were chosen without live embedding data; tune them only after seeing real scores, and re-run the smoke checklist after changing them.
-- **Document AI basic mode** accepts only JPG/PNG here (WebP is rejected server-side); HEIC photos fail the browser’s image check unless the browser can decode them.
-- **No streaming:** replies arrive as complete responses; long stories or documents take as long as the upstream call (timeouts: 25 s default, 45 s Dictate, 60 s Document AI).
-- **Single voice secret, no rotation:** `/api/voice/tool` supports one shared secret; rotate it in the dashboard and env together.
+- **Tested live vs. tested with stubs:** §7 is the exact split. Unit tests and E2E still stub the network / run key-less so they stay deterministic and free.
+- **Phone and Family ID:** AI never overrides a phone/PPP the local regex read, and AI may fill a blank identifier only when it appears verbatim in the transcript. Speak digits clearly; the user still confirms every field on the Facts step.
+- **Prism on a field summary is conservative:** sending only Document AI’s extracted fields gave `doc_unclear` (0.438) and the UI says “AI could not give a confident hint” instead of guessing; a text naming the paper gave 0.966. Do not tune this into a guess.
+- **Dictate cleanup:** live run returned the transcript with punctuation and `cleaned: true`; the raw-transcript fallback remains for degraded output.
+- **Speakers:** `aparna_hi_customer` and `simran_en_customer` were accepted by Bulbul v4 Flash; quality not judged by ear yet. `SARVAM_TTS_SPEAKER` overrides both.
+- **Embeddings endpoint:** still called through `client.fetch("/v2/embeddings")` because the pinned SDK has no typed embeddings resource; live calls produced vectors that ranked relevant pages at 0.78–0.81 and an unrelated question at 0.57. Keep query and corpus on the same model.
+- **No streaming:** replies arrive complete; timeouts 25 s default, 35 s structure, 45 s Dictate, 60 s Document AI.
+- **Single voice secret, no rotation:** `/api/voice/tool` supports one shared secret; rotate in the dashboard and env together.
+- **Credit exhaustion:** `402` is mapped before any retry and never retried; verify with a zero-credit key before launch.

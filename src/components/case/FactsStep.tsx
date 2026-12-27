@@ -246,6 +246,7 @@ export function FactsStep({
                   className={`fact-row${isEditing ? " is-editing" : ""}${
                     error ? " has-error" : ""
                   }`}
+                  data-field={key}
                   data-error={error ? "true" : undefined}
                 >
                   <div className="fact-row-main">

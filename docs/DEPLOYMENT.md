@@ -51,7 +51,7 @@ Never commit `.env*` files. Never prefix a secret with `NEXT_PUBLIC_`.
 ```bash
 # on the server, from the project directory
 npm ci
-npm run check        # lint + typecheck + 180 unit tests + production build
+npm run check        # lint + typecheck + 191 unit tests + production build
 npm run start -- -H 127.0.0.1 -p 3000
 ```
 
@@ -177,7 +177,7 @@ Run `cloudflared tunnel` on the host pointing at `http://127.0.0.1:3000`. Cloudf
 5. All metadata derives from `NEXT_PUBLIC_SITE_URL`, so ensure it is `https://` with no trailing slash and **rebuild** after changing it — canonicals, `hreflang`, sitemap, robots, OG URLs and JSON-LD are baked into the static pages at build time.
 6. Run Lighthouse on `/`, `/en`, `/case` and `/en/case` over HTTPS. Fonts are self-hosted with `font-display: swap`; images are static compressed assets.
 7. Optional: have a Hindi/English editor proofread the public copy and the English case app (especially the English privacy policy and the English application-letter template), and add a professional English OG image if you want one card per language.
-8. If `SARVAM_API_KEY` is configured, run the live smoke checklist in [SARVAM.md](SARVAM.md#live-smoke-checklist-once-a-key-is-provided) on `/case` and `/en/case` (Dictate / Saaras voice input, Bulbul read-aloud with the per-language default speakers, story structuring, Document AI paper reading + Prism hint, translation, Sahayak grounded/ungrounded and the `/api/voice/tool` webhook). Confirm both TTS speakers read naturally, or set `SARVAM_TTS_SPEAKER`.
+8. If `SARVAM_API_KEY` is configured, run the live smoke checklist in [SARVAM.md](SARVAM.md) §7 on `/case` and `/en/case` (Dictate / Saaras voice input, Bulbul read-aloud with the per-language default speakers, story structuring, Document AI paper reading + Prism hint, translation, Sahayak grounded/ungrounded and the `/api/voice/tool` webhook). Confirm both TTS speakers read naturally, or set `SARVAM_TTS_SPEAKER`.
 
 ---
 
@@ -234,7 +234,7 @@ Full details (suite map, models, endpoints, data flow, costs, smoke checklist) a
 3. Check Sarvam’s data-protection terms before sending real visitors’ audio, photos or text. Vivus forwards each item only for the job the visitor pressed a button for, stores none of it on its server, and discloses this on `/privacy` and `/suraksha`. Users can always type instead.
 4. Costs and credits are yours to manage. Empty credits return `402` from Sarvam, which the app maps to `402 AI_NO_CREDITS` and **never retries**; set a budget alert in the Sarvam dashboard. The app rate-limits every AI route per IP (dictate 12 / 10 min, transcribe 12 / 10 min, speak 40 / 10 min, structure 20 / 10 min, document 8 / 10 min + poll 150 / 10 min, decide 20 / 10 min, translate 20 / 10 min, ask 15 / 10 min, voice tool 120 / 10 min) in addition to any edge limits.
 5. Without a key, every AI endpoint returns `503 AI_NOT_CONFIGURED` before any network call; voice input relies on the browser Web Speech API, read-aloud on browser speech synthesis, the document step shows no AI card or translate panel, and the Help page shows the static Sahayak card.
-6. Run the live smoke checklist in [SARVAM.md](SARVAM.md#live-smoke-checklist-once-a-key-is-provided) before launch — the integration has not yet been exercised against the live Sarvam API.
+6. The main live smoke test was completed on 27 Dec 2026 on localhost with a real key (see [SARVAM.md](SARVAM.md) §7). Before launch, repeat the “Still not verified live” items there on staging — especially `402` empty credits, `401/403` bad key, real phone photos, a real microphone clip, `/en/case` with live AI, and the dashboard Voice Agent / Dubbing run. Keep the key only in the server env, set a Sarvam budget alert, and never commit `.env.local`.
 
 ---
 

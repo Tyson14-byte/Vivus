@@ -1,4 +1,11 @@
-import { EMPTY_FIELDS, type CaseFields } from "./types";
+import {
+  EMPTY_FIELDS,
+  FIELD_KEYS,
+  PENSION_TYPES,
+  type CaseFields,
+  type FieldKey,
+  type FieldSource,
+} from "./types";
 
 /**
  * Local, deterministic Hindi/Hinglish/English fact extractor. It only copies
@@ -171,7 +178,7 @@ export function extractStoryFields(rawTranscript: string): Partial<CaseFields> {
 
   // PPP / Family ID — prefer the identifier near an explicit marker, else a 9-digit number.
   const nearMarker =
-    /(?:परिवार\s+पहचान\s+पत्र|परिवार\s+पहचान|पीपीपी|फैमिली\s+आईडी|फ़ैमिली\s+आईडी|परिवार\s+आईडी|family\s+id|family\s+identification|ppp\s+(?:id|number|card))(?:\s*(?:number|no\.?|card))?(?:\s+is\s+|\s*[:\-]?\s*)(?=[A-Za-z/-]*\d)([A-Za-z0-9/-]{6,20})/i.exec(
+    /(?:परिवार\s+पहचान\s+पत्र|परिवार\s+पहचान|पीपीपी|फैमिली\s+आईडी|फ़ैमिली\s+आईडी|परिवार\s+आईडी|family\s+id|family\s+identification|ppp\s+(?:id|number|card))(?:\s*(?:number|no\.?|card|नंबर|नम्बर|संख्या|नं॰))?(?:\s+is\s+|\s*[:\-]?\s*)(?=[A-Za-z/-]*\d)([A-Za-z0-9/-]{6,20})/i.exec(
       text,
     );
   const nineDigit = /(?:^|[^\d])(\d{9})(?!\d)/.exec(text);
@@ -194,6 +201,112 @@ export function extractStoryFields(rawTranscript: string): Partial<CaseFields> {
   }
 
   return fields;
+}
+
+/**
+ * Identifier claims from an AI extractor are only trusted when the identifier
+ * literally appears in the transcript. Live testing showed the model can misread
+ * one digit of a spoken phone number (9812345678 -> 9812345698); a single wrong
+ * digit must never reach the form from AI. Digit spelling such as Devanagari
+ * digits, spaces and dashes is normalised before the check.
+ */
+export function verifyAiIdentifier(
+  kind: "phone" | "pppId",
+  value: string,
+  transcript: string,
+): string {
+  const text = normalizeDigits(transcript);
+  if (kind === "phone") {
+    const digits = normalizeDigits(value).replace(/\D/g, "");
+    let ten = digits;
+    if (ten.length === 12 && ten.startsWith("91")) ten = ten.slice(2);
+    else if (ten.length === 11 && ten.startsWith("0")) ten = ten.slice(1);
+    if (!/^[6-9]\d{9}$/.test(ten)) return "";
+    return text.replace(/\D/g, "").includes(ten) ? ten : "";
+  }
+  const cleaned = value.normalize("NFKC").trim().slice(0, 20);
+  if (!/^[A-Za-z0-9/-]{6,20}$/.test(cleaned)) return "";
+  const squash = (s: string) => s.replace(/[^A-Za-z0-9/-]/g, "").toLowerCase();
+  return squash(text).includes(cleaned.toLowerCase()) ? cleaned : "";
+}
+
+export interface AiStoryMerge {
+  fields: CaseFields;
+  sources: Record<FieldKey, FieldSource>;
+  structuredByAI: boolean;
+}
+
+const AI_TEXT_LIMITS: Record<"fullName" | "guardianName" | "village" | "district", number> = {
+  fullName: 120,
+  guardianName: 120,
+  village: 120,
+  district: 120,
+};
+
+/**
+ * Merges optional Sarvam 105B story fields over the deterministic local parse.
+ * - Text fields and age may be refined by AI (the user still confirms them).
+ * - `pensionType` must be a canonical scheme key.
+ * - `phone` and `pppId` never override a value the local regex already read,
+ *   and an AI identifier is accepted only when it appears verbatim in the
+ *   transcript (see `verifyAiIdentifier`).
+ * - Anything malformed is ignored; the local parse always survives.
+ */
+export function applyAiStoryFields(
+  localFields: CaseFields,
+  localSources: Record<FieldKey, FieldSource>,
+  aiFields: unknown,
+  transcript: string,
+): AiStoryMerge {
+  const fields: CaseFields = { ...localFields };
+  const sources: Record<FieldKey, FieldSource> = { ...localSources };
+  if (!aiFields || typeof aiFields !== "object" || Array.isArray(aiFields)) {
+    return { fields, sources, structuredByAI: false };
+  }
+  const rawMap = aiFields as Record<string, unknown>;
+  let structuredByAI = false;
+
+  for (const key of FIELD_KEYS) {
+    const raw = rawMap[key];
+    let value = "";
+
+    if (key === "age") {
+      const age =
+        typeof raw === "number" && Number.isInteger(raw)
+          ? raw
+          : typeof raw === "string" && /^\d{1,3}$/.test(raw.trim())
+            ? Number(raw.trim())
+            : NaN;
+      if (!(age >= 1 && age <= 120)) continue;
+      value = String(age);
+    } else if (typeof raw === "string") {
+      value = raw.normalize("NFKC").trim();
+    } else {
+      continue;
+    }
+    if (!value) continue;
+
+    if (key === "pensionType") {
+      if (!PENSION_TYPES.includes(value as (typeof PENSION_TYPES)[number])) continue;
+    } else if (key === "phone" || key === "pppId") {
+      // Deterministic regex wins; AI may only fill a blank identifier and
+      // only if the exact digits/characters are present in the transcript.
+      if (fields[key].trim()) continue;
+      value = verifyAiIdentifier(key, value, transcript);
+      if (!value) continue;
+    } else {
+      // `age` has already been handled above, so only text fields reach here.
+      const limit = AI_TEXT_LIMITS[key as keyof typeof AI_TEXT_LIMITS];
+      value = value.slice(0, limit);
+      if (!value) continue;
+    }
+
+    fields[key] = value;
+    sources[key] = "voice";
+    structuredByAI = true;
+  }
+
+  return { fields, sources, structuredByAI };
 }
 
 export function mergeFields(
