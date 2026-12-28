@@ -58,7 +58,7 @@ test.describe("language toggle on desktop", () => {
     const toggle = page.locator("[data-lang-switch]");
     await expect(toggle).toBeVisible();
     await expect(toggle).toHaveAttribute("href", "/en");
-    await expect(toggle).toHaveAttribute("aria-label", "अंग्रेज़ी में देखिए");
+    await expect(toggle).toHaveAttribute("aria-label", "English — अंग्रेज़ी में देखिए");
     await expect(toggle).toHaveAttribute("lang", "en");
     await expect(toggle.locator(".lang-switch-long")).toBeVisible();
     await expect(toggle.locator(".lang-switch-long")).toHaveText("English");
@@ -114,7 +114,7 @@ test.describe("language toggle on desktop", () => {
     await expect(page.locator("h1").first()).toContainText("चार कदम");
     await expect(page.locator("html")).toHaveAttribute("lang", "hi");
     await expect(toggle).toHaveAttribute("href", "/en/kaise-kam-karta-hai");
-    await expect(toggle).toHaveAttribute("aria-label", "अंग्रेज़ी में देखिए");
+    await expect(toggle).toHaveAttribute("aria-label", "English — अंग्रेज़ी में देखिए");
 
     expect(errors, errors.join("\n")).toEqual([]);
   });
@@ -223,12 +223,16 @@ test.describe("language toggle on desktop", () => {
     );
 
     // Text size control uses English labels and still persists.
-    const sizeBtn = page.getByRole("button", { name: /Make text larger\. Currently 100 percent\./ });
+    const sizeBtn = page.getByRole("button", {
+      name: "Larger text — make text larger. Currently 100 percent.",
+    });
     await expect(sizeBtn).toBeVisible();
     await sizeBtn.click();
     await expect(page.locator("html")).toHaveAttribute("data-textsize", "115");
     await expect(
-      page.getByRole("button", { name: /Make text larger\. Currently 115 percent\./ }),
+      page.getByRole("button", {
+        name: "Larger text — make text larger. Currently 115 percent.",
+      }),
     ).toBeVisible();
 
     // Contact form: English labels, topics and client-side validation messages.

@@ -44,8 +44,10 @@ export function ScrollHighlight({
           if (words.length === 0) return;
           // Dim every word up front so nothing flashes dark before its turn,
           // then bring each word to full ink in order as the section scrolls.
+          // The resting dim state stays at 65 % ink (≈4.9:1 on paper) so the
+          // text keeps passing WCAG contrast checks even before it lights up.
           // `gsap.context` reverts the set() call on cleanup.
-          gsap.set(words, { color: "rgba(20, 33, 61, 0.16)", filter: "blur(1.5px)" });
+          gsap.set(words, { color: "rgba(20, 33, 61, 0.65)", filter: "blur(1.5px)" });
           gsap.to(words, {
             color: "rgba(20, 33, 61, 1)",
             filter: "blur(0px)",

@@ -139,9 +139,9 @@ export function AdminApp() {
       .then(async (res) => {
         const data = (await res.json().catch(() => null)) as ApiResult | null;
         if (!alive) return;
-        if (res.ok && data?.ok) {
+        if (res.ok && data?.ok && data.authenticated === true && data.csrfToken) {
           const user = data.user as { email?: string } | undefined;
-          setCsrf(String(data.csrfToken ?? ""));
+          setCsrf(String(data.csrfToken));
           setUserEmail(String(user?.email ?? ""));
           setPhase("ready");
         } else {

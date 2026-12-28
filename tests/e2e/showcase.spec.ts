@@ -118,17 +118,20 @@ test.describe("home motion showcase (desktop)", () => {
     const late = Math.floor(count * 0.7);
 
     // Just before the trigger starts: words sit at the dimmed start state.
+    // The dim state is 65 % ink (≈4.9:1 on paper) so it still passes WCAG
+    // contrast checks while clearly lighter than the lit words.
     await alignSectionTop(page, "[data-scroll-highlight-section]", 0.86);
     await expect
       .poll(async () => alphaOf(await wordColor(page, 0)), { timeout: 5000 })
-      .toBeLessThan(0.3);
+      .toBeGreaterThan(0.55);
+    expect(alphaOf(await wordColor(page, 0))).toBeLessThan(0.75);
 
     // Halfway through the scrub: early words are ink, later words still dim.
     await alignSectionTop(page, "[data-scroll-highlight-section]", 0.5);
     await expect
       .poll(async () => alphaOf(await wordColor(page, 0)), { timeout: 5000 })
       .toBeGreaterThan(0.95);
-    expect(alphaOf(await wordColor(page, late))).toBeLessThan(0.6);
+    expect(alphaOf(await wordColor(page, late))).toBeLessThan(0.8);
 
     // Past the end of the scrub (section bottom above 72% of the viewport):
     // every word is full ink.

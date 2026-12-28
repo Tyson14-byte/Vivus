@@ -22,7 +22,8 @@ const COPY = {
     navAria: "मुख्य मेन्यू",
     mobileNavAria: "मोबाइल मेन्यू",
     textSizeLabel: "बड़ा अक्षर",
-    textSizeAria: (size: number) => `अक्षरों का आकार बड़ा कीजिए। अभी ${size} प्रतिशत है।`,
+    textSizeAria: (size: number) =>
+      `बड़ा अक्षर — अक्षरों का आकार बड़ा कीजिए। अभी ${size} प्रतिशत है।`,
     textSizeAnnounce: (size: number) => `अक्षरों का आकार अब ${size} प्रतिशत है।`,
     startCase: "केस शुरू कीजिए",
     help: "मदद",
@@ -30,7 +31,7 @@ const COPY = {
     menuOpen: "मेन्यू बंद कीजिए",
     menuClose: "मेन्यू खोलिए",
     helplineSmall: "सरकारी हेल्पलाइन",
-    langAria: "अंग्रेज़ी में देखिए",
+    langAria: "English — अंग्रेज़ी में देखिए",
     langShort: "EN",
     langLong: "English",
   },
@@ -38,7 +39,8 @@ const COPY = {
     navAria: "Main menu",
     mobileNavAria: "Mobile menu",
     textSizeLabel: "Larger text",
-    textSizeAria: (size: number) => `Make text larger. Currently ${size} percent.`,
+    textSizeAria: (size: number) =>
+      `Larger text — make text larger. Currently ${size} percent.`,
     textSizeAnnounce: (size: number) => `Text size is now ${size} percent.`,
     startCase: "Start your case",
     help: "Help",

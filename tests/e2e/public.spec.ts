@@ -269,12 +269,15 @@ test.describe("public pages on desktop", () => {
     expect(crossLogin.status()).toBe(403);
     expect((await crossLogin.json()).code).toBe("CROSS_ORIGIN");
 
-    // Unauthenticated admin APIs do not leak data.
-    for (const path of [
-      "/api/admin/session",
-      "/api/admin/messages",
-      "/api/admin/testimonials",
-    ]) {
+    // The session probe is a normal state check: 200 + authenticated:false (no
+    // failed-resource console error when opening /admin), and leaks nothing.
+    const probe = await request.get("/api/admin/session");
+    expect(probe.status()).toBe(200);
+    const probeBody = await probe.json();
+    expect(probeBody).toEqual({ ok: true, authenticated: false });
+
+    // Other unauthenticated admin APIs still answer 401 and do not leak data.
+    for (const path of ["/api/admin/messages", "/api/admin/testimonials"]) {
       const res = await request.get(path);
       expect(res.status(), path).toBe(401);
       const body = await res.json();

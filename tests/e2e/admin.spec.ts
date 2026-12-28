@@ -172,7 +172,8 @@ test.describe("admin dashboard (/admin)", () => {
     await expect(page.getByRole("heading", { name: "एडमिन लॉगिन" })).toBeVisible();
 
     const afterLogout = await page.request.get("/api/admin/session");
-    expect(afterLogout.status()).toBe(401);
+    expect(afterLogout.status()).toBe(200);
+    expect(await afterLogout.json()).toEqual({ ok: true, authenticated: false });
     await page.goto("/admin");
     await expect(page.getByRole("heading", { name: "एडमिन लॉगिन" })).toBeVisible();
   });

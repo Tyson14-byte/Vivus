@@ -139,10 +139,10 @@ const COPY: Record<
 };
 
 const TONES = {
-  teal: { tile: "bg-teal-soft text-teal-deep", number: "text-teal-deep/45" },
+  teal: { tile: "bg-teal-soft text-teal-deep", number: "text-teal-deep/85" },
   marigold: {
     tile: "bg-marigold-soft text-marigold-deep",
-    number: "text-marigold-deep/50",
+    number: "text-marigold-deep/85",
   },
   ink: { tile: "bg-ink text-paper", number: "text-ink/30" },
 } as const;
