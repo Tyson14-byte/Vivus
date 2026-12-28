@@ -6,6 +6,12 @@ Vivus is a voice-first Hindi (Haryana) companion for families whose pension has 
 
 > Vivus is **not** a government website or service. It does not submit anything on the user’s behalf and does not promise any official procedure, fee, form or deadline. The exact Haryana process, document list and fees are marked **असत्यापित / कार्यालय में सत्यापन करें** throughout the product.
 
+**Live pilots (free tier, ephemeral SQLite — contact inbox and `/admin` accounts do not persist):**
+- Vercel — <https://vivus-psi.vercel.app>
+- Render — <https://vivus-tqpy.onrender.com> (free plan spins down after ~15 min idle; first visit can be slow)
+
+Deployment details, environment variables, caveats and live smoke results: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) §12.
+
 ---
 
 ## What works today
@@ -27,8 +33,9 @@ Vivus is a voice-first Hindi (Haryana) companion for families whose pension has 
 | Contact form with DB inbox, reference number (`VVS-XXXXXX`), signed timing token + honeypot + optional Turnstile | Built |
 | `/admin` dashboard (noindex): email + password + TOTP login, messages, testimonials with consent/truthfulness gating | Built |
 | SEO & launch basics: metadata, canonicals, sitemap, robots, JSON-LD, manifest, icons, OG image, consent-gated GA4 | Built |
-| Tests | 191 unit tests + 51 Playwright E2E tests, all passing locally (E2E runs key-less; live Sarvam calls were verified separately — see [docs/SARVAM.md](docs/SARVAM.md) §7) |
-| Real domain, HTTPS/Cloudflare, GA4 ID, GSC property, support inbox, Turnstile keys | **Not provided** — config hooks are ready; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). A Sarvam key **was** provided for a live smoke test on 27 Dec 2026 |
+| Managed hosting (Vercel + Render), live with the real Sarvam key | **Live and smoke-tested on 28 Dec 2026** — HTTPS, security headers, sitemap/robots/canonicals, all AI capabilities on, live story structuring and grounded Sahayak answer; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) §12 |
+| Tests | 193 unit tests + 51 Playwright E2E tests, all passing locally (E2E runs key-less; live Sarvam calls were verified separately — see [docs/SARVAM.md](docs/SARVAM.md) §7) |
+| Custom domain/Cloudflare, GA4 ID, GSC property, support inbox, Turnstile keys | **Not provided** — config hooks are ready; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). A Sarvam key **was** provided for live smoke tests on 27 Dec 2026 (localhost) and 28 Dec 2026 (Vercel + Render) |
 
 The case lives in the visitor’s browser (`localStorage`, key `vivus.case.v1`); no account is needed and no case data is stored on Vivus’s server. AI features are optional: with no `SARVAM_API_KEY`, `/api/ai/status` reports every capability as `false`, the AI routes answer `503 AI_NOT_CONFIGURED`, the Help page shows a static Sahayak card, the document step shows no AI card or translate panel, voice input falls back to the browser’s Web Speech API (where available) and a local parser, and read-aloud falls back to the browser’s speech synthesis. When a Sarvam key is set, AI never acts on its own: every call is started by a button press, nothing is submitted or saved by the AI, and every AI answer is labelled as advisory.
 
@@ -117,10 +124,10 @@ Copy `.env.example` to `.env.local` (or set these in your host). Only `NEXT_PUBL
 
 | Variable | Purpose |
 | --- | --- |
-| `NEXT_PUBLIC_SITE_URL` | Public origin, no trailing slash. Used for canonicals, sitemap, robots, Open Graph. **Build-time** value for static pages. |
+| `NEXT_PUBLIC_SITE_URL` | Public origin, no trailing slash. Used for canonicals, sitemap, robots, Open Graph. **Build-time** value for static pages. If unset, the app falls back to the platform’s own URL (`VERCEL_PROJECT_PRODUCTION_URL` / `VERCEL_URL` on Vercel, `RENDER_EXTERNAL_URL` on Render) and then `http://localhost:3000`. |
 | `APP_SECRET` | 32+ random bytes (`openssl rand -hex 32`). Signs short-lived contact-form tokens. If unset, an ephemeral per-process secret is used (fine locally; set it in production). |
-| `VIVUS_DB_PATH` | SQLite file path. Default `./data/vivus.db`. Use a persistent volume in production. |
-| `TRUST_PROXY_HEADERS` | Set to `1` **only** behind a trusted proxy that overwrites `CF-Connecting-IP` / `X-Forwarded-For`. Without it (or Vercel), rate limits share a single `"shared"` bucket. |
+| `VIVUS_DB_PATH` | SQLite file path. Default `./data/vivus.db` (and `/tmp/vivus.db` automatically on Vercel, whose bundle filesystem is read-only — ephemeral per instance). Use a persistent disk for the inbox/admin in production. |
+| `TRUST_PROXY_HEADERS` | Set to `1` **only** behind a self-hosted trusted proxy that overwrites `CF-Connecting-IP` / `X-Forwarded-For`. Without it (and outside Vercel/Render/non-production), rate limits share a single `"shared"` bucket. On Vercel the app keys on `x-vercel-forwarded-for`; on Render on the right-most `x-forwarded-for` hop; client-supplied `CF-Connecting-IP` is ignored on both. |
 | `NEXT_PUBLIC_GA_ID` | GA4 measurement ID. Analytics loads **only** after the visitor chooses “allow analytics”, and is disabled again on revocation. |
 | `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION` | Optional Search Console HTML-tag token (DNS verification is preferable). |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile for the contact form. Server-side verification activates only when the secret is set (and is skipped entirely when both are empty — token, honeypot and rate limits still apply). |
@@ -199,7 +206,7 @@ The integration uses the official `sarvamai` SDK with the `api-subscription-key`
 ## Testing
 
 ```bash
-npm test                  # 191 unit tests, ~0.5s
+npm test                  # 193 unit tests, ~0.5s
 npm run test:e2e          # builds, then runs 51 Playwright tests (~70s)
 npm run check             # lint + typecheck + unit tests + build
 ```
@@ -298,7 +305,7 @@ The website language changes how the **public pages and the case app** are writt
 ## Honest limitations
 
 - **Not verified against an official source in this build:** exact Haryana correction procedure, forms, fees, document list, escalation chain and timelines. Everything procedural in the UI is labelled as a suggestion to confirm at the office or on the official helplines (`0172-2715090`, `1800-2000-023`; emergency `112`). Have a domain expert or the department confirm the wording before a public launch.
-- **Infrastructure credentials still missing:** no live domain/HTTPS, no Cloudflare zone or Turnstile keys, no GA4 ID, no Search Console property, no production support inbox. Their config hooks exist and work with values absent; Turnstile, GA and GSC remain structurally tested only. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+- **Deployment status and missing infrastructure credentials:** Vivus is live on Vercel (<https://vivus-psi.vercel.app>) and Render (<https://vivus-tqpy.onrender.com>) over HTTPS with the real Sarvam key, on free tiers with **ephemeral SQLite** (contact messages, admin accounts and rate-limit counters do not persist reliably; the Render free instance also spins down after idle). Still missing: a custom domain + Cloudflare zone, Turnstile keys, GA4 ID, Search Console property and a production support inbox — their config hooks exist and work with values absent; Turnstile, GA and GSC remain structurally tested only. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) §12.
 - **Sarvam AI is live-smoke-tested, with caveats:** a real key was used on 27 Dec 2026 against the real Sarvam API on localhost (details above and in [docs/SARVAM.md](docs/SARVAM.md) §7). Still **not** verified live: the `402` empty-credit path, the `401/403` bad-key path and `429` busy path on a live key (covered only by unit tests with a stubbed fetch), the Sarvam Translate path with a real key in the browser UI (verified via route), the Bulbul speakers judged by ear, Sahayak’s similarity threshold on a wider question set, and latency/cost under load. Voice Agents, Content Studio and Cowork are operator-side only: no live agent, campaign or workspace exists in this build, and the dubbing script has not been run. The local `.env.local` holding the key is git-ignored and must never be committed or deployed as-is.
 - **Sahayak answers only from Vivus’s published pages:** its knowledge is the Hindi/English FAQ and the four safety notes per language — not the Haryana rulebook. Below the similarity threshold it refuses; when no citation is produced it shows the best-matching published answer verbatim instead of the model’s uncited text. Even so, AI answers can be wrong and are always shown with the advisory disclaimer; the official helplines remain the authoritative route.
 - **Browser voice input (no Sarvam key):** relies on the Web Speech API, which is not available in every browser; typing is always available as a fallback.
@@ -313,7 +320,7 @@ The website language changes how the **public pages and the case app** are writt
 ## Documentation
 
 - [docs/SARVAM.md](docs/SARVAM.md) — Sarvam suite map (feature → model → endpoint → UI), environment, no-key behaviour, cost/`402` handling, operator artefacts, live smoke checklist, honest verification status
-- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — production setup, environment, TLS/Cloudflare, Turnstile, GA4, Search Console, backups, upgrades
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) — self-hosted production setup (environment, TLS/Cloudflare, Turnstile, GA4, Search Console, backups, upgrades) and managed hosting on Vercel + Render (§12: live URLs, env, caveats, smoke results)
 - [docs/SECURITY.md](docs/SECURITY.md) — threat model, controls, 20-point checklist mapping, residual risks
 - [docs/CHECKLIST.md](docs/CHECKLIST.md) — launch + security checklist with what is verified locally vs. what needs real credentials
 - [docs/DESIGN.md](docs/DESIGN.md) — design tokens, homepage motion map, reduced-motion fallbacks, performance and extension notes

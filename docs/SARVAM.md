@@ -175,7 +175,20 @@ Method: `SARVAM_API_KEY` in git-ignored `.env.local`, `npm run build && npm run 
 2. `CaseApp` skipped the JSON-number `age` from the API (`typeof raw !== "string"`) and let AI text override the deterministic local phone → extracted `applyAiStoryFields` + `verifyAiIdentifier` (numeric age applied; text fields refined; `pensionType` must be canonical; AI `phone`/`pppId` never override local values and are accepted only when they appear verbatim in the transcript).
 3. Local PPP regex missed “परिवार आईडी नंबर 123456789012” → added Hindi number words (`नंबर`, `नम्बर`, `संख्या`, `नं॰`) to the suffix group.
 
-New tests: `tests/unit/sarvam.test.ts` prompt assertions (88 tests in file); `tests/unit/case-parser.test.ts` `verifyAiIdentifier` + `applyAiStoryFields` + Hindi-“नंबर” PPP cases; `tests/e2e/ai-features.spec.ts` mocked-structure walkthrough proving number `age` applies and a misread AI phone is rejected in the real browser (10 AI E2E tests). Totals: **191 unit + 51 E2E**, all passing.
+New tests: `tests/unit/sarvam.test.ts` prompt assertions (88 tests in file); `tests/unit/case-parser.test.ts` `verifyAiIdentifier` + `applyAiStoryFields` + Hindi-“नंबर” PPP cases; `tests/e2e/ai-features.spec.ts` mocked-structure walkthrough proving number `age` applies and a misread AI phone is rejected in the real browser (10 AI E2E tests). Totals: **193 unit + 51 E2E**, all passing.
+
+### Verified live on 28 Dec 2026 (deployed Vercel + Render, real key in platform env)
+
+`SARVAM_API_KEY` is set as a server-side environment variable in both the Vercel project and the Render service (never committed). Against both live HTTPS origins:
+
+| Check | Vercel (`vivus-psi.vercel.app`) | Render (`vivus-tqpy.onrender.com`) |
+| --- | --- | --- |
+| `GET /api/ai/status` | all capabilities `true`, `provider: "sarvam"` | all capabilities `true`, `provider: "sarvam"` |
+| `POST /api/ai/structure` (Hindi widow-pension story) | `सुनीता देवी` / `रामकुमार` / `खानपुर` / `सोनीपत` / `वृद्धावस्था पेंशन`, nulls where absent | `आशा देवी` / `सुरेश` / `age: 54` (number) / `रोहतक` / `विधवा पेंशन` / `phone: "9812345678"`, `pppId: null` |
+| `POST /api/ai/ask` | grounded answer + published source | grounded answer + published source |
+| Cross-origin `POST /api/ai/structure` (`Origin: https://evil.example`) | `403 CROSS_ORIGIN` | (same-origin guard is shared code; E2E covers it locally) |
+
+Not run against the live deployments: browser UI walkthroughs of the AI panels, dictation/read-aloud, Document AI, Prism, translation and Sahayak UI clicks; those were verified on localhost on 27 Dec (§ above) and by mocked E2E. See `docs/DEPLOYMENT.md` §12 for the deployment record.
 
 ### Still not verified live — check before/at launch
 

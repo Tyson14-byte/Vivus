@@ -75,7 +75,7 @@ Each item from the launch/security brief, with implementation location and how i
   | AI ask (Sahayak) | 15 / 10 min / IP |
   | Voice agent tool webhook | 120 / 10 min / IP (in addition to the shared secret) |
 
-  Exceeded limits return `429` with a `Retry-After` header and a Hindi message. Expired buckets are cleaned opportunistically. `getClientIp` trusts `CF-Connecting-IP` / `X-Forwarded-For` / `X-Real-IP` only when `TRUST_PROXY_HEADERS=1` (or Vercel, or non-production) and validates the IP’s format; otherwise it returns `"shared"`.
+  Exceeded limits return `429` with a `Retry-After` header and a Hindi message. Expired buckets are cleaned opportunistically. `getClientIp` trusts `CF-Connecting-IP` / `X-Forwarded-For` / `X-Real-IP` only when `TRUST_PROXY_HEADERS=1` (or non-production) and validates the IP’s format; otherwise it returns `"shared"`. On managed platforms (detected from `VERCEL` / `RENDER` env vars) it uses only platform-controlled headers: `x-vercel-forwarded-for` on Vercel, the right-most `x-forwarded-for` hop on Render (with `x-real-ip` fallback); a client-supplied `CF-Connecting-IP` is ignored there. `x-vercel-forwarded-for` is stripped/overwritten at Vercel’s edge; Render appends the client IP to `x-forwarded-for`. Both paths are covered by unit tests in `tests/unit/security.test.ts`.
 - **Important deployment note:** without `TRUST_PROXY_HEADERS=1` behind a trusted proxy, all visitors share one bucket (availability risk, not bypass). With it, add Cloudflare edge rate limits as described in `docs/DEPLOYMENT.md` so a distributed attacker is limited before reaching the app.
 - **Verified by:** unit tests for limit blocking, retry-after, per-identity isolation, window reset and hash-only storage.
 
@@ -116,7 +116,8 @@ Each item from the launch/security brief, with implementation location and how i
 - **Verified by:** unit tests for `authenticateAdmin` (unknown email and wrong factors fail with a generic 401), inspection of the schema (no seed rows), and the admin CLI smoke test creating the first account in a throwaway database; the E2E suite seeds its own throwaway account only inside `tests/e2e/.tmp/`.
 
 ### 2.17 Strict CORS
-- **Control:** no `Access-Control-Allow-Origin` header is ever emitted; there is no CORS preflight handling and no wildcard origin. Browsers therefore block cross-origin reads, and cross-origin state-changing requests are rejected by the same-origin guard. CSP also restricts `connect-src` to self, GA and Turnstile only.
+- **Control:** no `Access-Control-Allow-Origin` header is ever emitted by app code; there is no CORS preflight handling and no wildcard origin. Browsers therefore block cross-origin reads, and cross-origin state-changing requests are rejected by the same-origin guard. CSP also restricts `connect-src` to self, GA and Turnstile only.
+- **Managed-hosting note (observed live 28 Dec 2026):** Vercel’s edge adds `access-control-allow-origin: *` to **public prerendered static files** (`/`, `/en`, `/robots.txt`, `/sitemap.xml`, `/og-image.png`). That is Vercel’s CDN behaviour for public static content, not an app header — no file in this repo sets it. Vercel function responses (`/api/*`) and all Render responses carry **no** `access-control-allow-origin`; a cross-origin `POST /api/ai/structure` on the live Vercel URL returns `403 CROSS_ORIGIN`, and only unauthenticated public content is affected by the static header. Render sends the app’s own headers unchanged.
 - **Verified by:** E2E assertions that responses on `/`, `/api/contact/token`, and APIs contain no `access-control-allow-origin`, and that cross-origin POST/PATCH return 403 `CROSS_ORIGIN`.
 
 ### 2.18 Webhook signature verification

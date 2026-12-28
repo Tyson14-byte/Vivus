@@ -1,6 +1,6 @@
 # Deployment guide
 
-This guide takes Vivus from the local build to a public HTTPS site. Nothing here has been executed against real credentials in this workspace — no domain, Cloudflare zone, GA4 property, Search Console property, support inbox or Sarvam key was available. Commands and settings below are written so they can be followed step by step.
+This guide takes Vivus from the local build to a public HTTPS site. Sections 1–11 describe a **self-hosted** deployment (a Linux server with a persistent disk and a Cloudflare-fronted domain); none of that path has been executed against real domain/Cloudflare credentials — no custom domain, Cloudflare zone, GA4 property, Search Console property or support inbox is configured. Section 12 covers **managed hosting on Vercel and Render**, which have both been deployed and smoke-tested with a real Sarvam key (see §12 for the live URLs, caveats and what was verified).
 
 ---
 
@@ -51,7 +51,7 @@ Never commit `.env*` files. Never prefix a secret with `NEXT_PUBLIC_`.
 ```bash
 # on the server, from the project directory
 npm ci
-npm run check        # lint + typecheck + 191 unit tests + production build
+npm run check        # lint + typecheck + 193 unit tests + production build
 npm run start -- -H 127.0.0.1 -p 3000
 ```
 
@@ -280,3 +280,84 @@ Post-deploy smoke checklist (5 minutes):
 - Replace “पहला पायलट अभी चल रहा है” only with real, consented and verified testimonials entered through `/admin`.
 - Decide on a real support mailbox, add it as `NEXT_PUBLIC_SUPPORT_EMAIL`, and document response expectations.
 - Share the privacy page and consent wording with whoever owns legal/compliance for the project.
+
+---
+
+## 12. Managed hosting: Vercel and Render (deployed 28 Dec 2026)
+
+Vivus runs on both platforms with the same codebase and the same optional Sarvam AI key. Both deployments are **free-tier, single-instance pilots** and both have **ephemeral SQLite storage** — see the caveats below before relying on the contact inbox, `/admin` accounts or persistent rate limits.
+
+| | Vercel | Render |
+| --- | --- | --- |
+| Live URL | <https://vivus-psi.vercel.app> | <https://vivus-tqpy.onrender.com> |
+| Platform project | `vivus` (team `ember-3b25`), framework `nextjs`, Node `24.x` | `vivus` (`srv-dcouqct6e07s73c56iig`), Node runtime, region `singapore`, plan `free`, 1 instance |
+| Deploy trigger | CLI deploy (`npx vercel@latest deploy --prod --yes`); the GitHub repo is not connected to the Vercel project for auto-deploy | `render.yaml` Blueprint is in the repo (`autoDeploy: true`); the live service was created through the Render API with **auto-deploy off**, so redeploy manually or connect the repo / turn auto-deploy on |
+| Build / start | Next.js preset (`npm run build` / Vercel serverless functions) | `npm ci && npm run build` / `npm run start` |
+| Health check | `GET /api/ai/status` | `GET /api/ai/status` (used by Render health checks) |
+| Canonical origin source | `VERCEL_PROJECT_PRODUCTION_URL` in production, `VERCEL_URL` on previews (since `NEXT_PUBLIC_SITE_URL` is unset) | `RENDER_EXTERNAL_URL` (since `NEXT_PUBLIC_SITE_URL` is unset) |
+| Client IP for rate limits | `x-vercel-forwarded-for` (set by Vercel; client-supplied `CF-Connecting-IP` is ignored) | right-most `x-forwarded-for` (set by Render's proxy; client-supplied `CF-Connecting-IP` is ignored) |
+| Database | `/tmp/vivus.db` per function instance — **ephemeral**, not shared between instances | `data/vivus.db` on the **ephemeral** app filesystem — lost on every deploy, restart or spin-down |
+| Sleep / cold start | Serverless; no idle sleep | Free plan spins down after ~15 min without traffic; the next request waits for a cold start (tens of seconds) |
+
+### 12.1 Vercel
+
+The Vercel project is linked locally via `.vercel/project.json` (git-ignored) and was deployed with the Vercel CLI. Production environment variables (sensitive where applicable):
+
+| Variable | Value |
+| --- | --- |
+| `SARVAM_API_KEY` | real key, server-side only |
+| `APP_SECRET` | 32-byte random hex (contact-form token signing) |
+| `VOICE_AGENT_TOOL_SECRET` | random secret (enables `/api/voice/tool`) |
+| `VIVUS_DB_PATH` | `/tmp/vivus.db` |
+| `NEXT_PUBLIC_SITE_URL` | unset — the app derives `https://vivus-psi.vercel.app` from Vercel's system env vars |
+
+Redeploy after code or env changes:
+
+```bash
+npx vercel@latest deploy --prod --yes
+```
+
+Vercel notes:
+
+- The bundled filesystem is read-only, so `src/lib/db.ts` falls back to `/tmp/vivus.db` when `VERCEL === "1"`. Each function instance gets its own `/tmp`, and `/tmp` is wiped on cold start. That means **contact messages, admin accounts and rate-limit counters do not persist reliably on Vercel**. The public site, the local-first case app (browser `localStorage`) and the stateless AI proxy routes work normally. Use the self-hosted setup (§1–§10) or a shared database if you need `/admin` and the inbox in production.
+- Static pages are prerendered at build time with the production origin, so canonicals, `og:url`, `robots.txt` and `sitemap.xml` point at `https://vivus-psi.vercel.app`. If you attach a custom domain, set `NEXT_PUBLIC_SITE_URL` to it and redeploy.
+- Vercel's static edge responses carry an `access-control-allow-origin: *` header added by the platform for public prerendered files; no app code sets CORS headers, API/function responses do not carry it, and cross-origin `POST` to `/api/*` is rejected with `403 CROSS_ORIGIN`.
+- To wire up continuous deployment from GitHub, import `https://github.com/Tyson14-byte/Vivus` in the Vercel dashboard (framework preset Next.js, Node 24.x) and copy the four environment variables above.
+
+Live smoke on 28 Dec 2026 (`https://vivus-psi.vercel.app`):
+
+- `/`, `/en`, `/case`, `/en/case`, `/madad`, `/admin`, `/sitemap.xml`, `/robots.txt`, `/og-image.png` → `200`; `/nonexistent-page` → `404`; `robots.txt` / sitemap / canonical / `og:url` use `https://vivus-psi.vercel.app`.
+- Security headers present: CSP, HSTS (`max-age=63072000; includeSubDomains; preload`), `x-content-type-options: nosniff`, `x-frame-options: DENY`, `referrer-policy`, `permissions-policy`; no `x-powered-by`.
+- `GET /api/ai/status` → all capabilities `true`, `provider: "sarvam"`.
+- `GET /api/contact/token` → `200` with a signed token (`APP_SECRET` works); `POST` → `405` as designed; cross-origin `POST /api/ai/structure` → `403 CROSS_ORIGIN`.
+- Live `POST /api/ai/structure` returned the expected fields (`fullName: "सुनीता देवी"`, `guardianName: "रामकुमार"`, `village: "खानपुर"`, `district: "सोनीपत"`, `pensionType: "वृद्धावस्था पेंशन"`, `age: null`, `pppId: null`, `phone: null`); live `POST /api/ai/ask` returned a grounded answer with a published source.
+- Not exercised on Vercel: `/admin` login (no persistent DB), a real browser walkthrough of `/case` against the live origin, Turnstile/GA/GSC (not configured).
+
+### 12.2 Render
+
+`render.yaml` at the repo root is a Render Blueprint that provisions a free Node web service:
+
+- **Blueprint path:** Render Dashboard → **New → Blueprint** → connect `https://github.com/Tyson14-byte/Vivus` (`main`) → Render reads `render.yaml` and prompts for `SARVAM_API_KEY` (set it; leave the optional empty vars blank). `APP_SECRET` and `VOICE_AGENT_TOOL_SECRET` are auto-generated by the Blueprint (`generateValue: true`).
+- **Service settings (live):** build `npm ci && npm run build`, start `npm run start`, health check `/api/ai/status`, region `singapore`, plan `free`, 1 instance, Node runtime.
+- **Environment variables (live):** `APP_SECRET`, `VOICE_AGENT_TOOL_SECRET`, `SARVAM_API_KEY` set; `SARVAM_TTS_SPEAKER` and `NEXT_PUBLIC_SITE_URL` empty (the app uses per-language voices and derives the origin from `RENDER_EXTERNAL_URL`).
+- `RENDER=true` is detected automatically by `getClientIp()` so rate limiting keys on Render's right-most `x-forwarded-for` hop; `RENDER_EXTERNAL_URL` is the canonical fallback used when `NEXT_PUBLIC_SITE_URL` is unset.
+
+Render notes and caveats:
+
+- **Free plan = ephemeral disk.** The SQLite file at `data/vivus.db` (contact messages, admin users, rate-limit buckets, admin sessions) is wiped on every deploy, manual restart or spin-down. The site, local-first case app and stateless AI routes are unaffected. For a persistent inbox/admin, upgrade the service to **Starter** (paid) and uncomment the `disk:` block + `VIVUS_DB_PATH=/var/data/vivus.db` lines in `render.yaml` (or add a disk mounted at `/var/data` in the dashboard and set `VIVUS_DB_PATH=/var/data/vivus.db`).
+- **Free plan spins down** after ~15 minutes without traffic, so the first visit after idle can take tens of seconds. Keep the service warm with an external ping only if that delay is unacceptable for a pilot.
+- **Keep it at 1 instance.** SQLite + in-process state is single-instance only (see §9).
+- The live service was created through the Render API during the deploy session; the API key used was revoked right after. `render.yaml` is the repeatable path for future Blueprint deploys. To have Render auto-deploy on every push, turn auto-deploy on for the service (the Blueprint sets `autoDeploy: true`; the API-created live service has it off).
+
+Live smoke on 28 Dec 2026 (`https://vivus-tqpy.onrender.com`):
+
+- `/` → `200` with CSP, HSTS, `x-content-type-options: nosniff`, `x-frame-options: DENY`, `referrer-policy`, `permissions-policy`; canonical and `og:url` are `https://vivus-tqpy.onrender.com`; `robots.txt` and `sitemap.xml` use the same origin.
+- `/en`, `/case`, `/en/case`, `/madad`, `/admin` → `200`; `/nonexistent-page` → `404`.
+- `GET /api/ai/status` → all capabilities `true`, `provider: "sarvam"`.
+- `GET /api/contact/token` → `200` with a signed token.
+- Live `POST /api/ai/structure` with a Hindi widow-pension story returned `fullName: "आशा देवी"`, `guardianName: "सुरेश"`, `age: 54` (JSON number), `district: "रोहतक"`, `pensionType: "विधवा पेंशन"`, `phone: "9812345678"`; live `POST /api/ai/ask` returned `grounded: true` with a published source.
+- Not exercised on Render: `/admin` login across a restart (ephemeral DB), a real browser walkthrough of `/case` against the live origin, cold-start latency after spin-down, Turnstile/GA/GSC (not configured).
+
+### 12.3 Still missing on both platforms
+
+Custom domain + DNS, Cloudflare Turnstile keys, `NEXT_PUBLIC_GA_ID`, `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`, `NEXT_PUBLIC_SUPPORT_EMAIL`, GitHub auto-deploy (Vercel), auto-deploy toggle (Render live service), persistent storage for the inbox/admin. Secrets live only in platform environment settings (Vercel production env, Render service env) and in the git-ignored local `.env.local`; none are committed.
