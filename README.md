@@ -33,7 +33,7 @@ Deployment details, environment variables, caveats and live smoke results: [docs
 | Contact form with DB inbox, reference number (`VVS-XXXXXX`), signed timing token + honeypot + optional Turnstile | Built |
 | `/admin` dashboard (noindex): email + password + TOTP login, messages, testimonials with consent/truthfulness gating | Built |
 | SEO & launch basics: metadata, canonicals, sitemap, robots, JSON-LD, manifest, icons, OG image, consent-gated GA4 | Built |
-| Managed hosting (Vercel + Render), live with the real Sarvam key | **Live and smoke-tested on 28 Dec 2026** — HTTPS, security headers, sitemap/robots/canonicals, all AI capabilities on, live story structuring and grounded Sahayak answer; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) §12 |
+| Managed hosting (Vercel + Render), live with the real Sarvam key | **Live and smoke-tested on 28 Dec 2026** (latest deploy `cef04e5`) — HTTPS, security headers, server-rendered `lang`, sitemap/robots/canonicals, all AI capabilities on, live story structuring and grounded Sahayak answer, zero console errors on `/admin` and audit pages, axe-core 0 violations; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) §12 |
 | Tests | 193 unit tests + 51 Playwright E2E tests, all passing locally (E2E runs key-less; live Sarvam calls were verified separately — see [docs/SARVAM.md](docs/SARVAM.md) §7) |
 | Custom domain/Cloudflare, GA4 ID, GSC property, support inbox, Turnstile keys | **Not provided** — config hooks are ready; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). A Sarvam key **was** provided for live smoke tests on 27 Dec 2026 (localhost) and 28 Dec 2026 (Vercel + Render) |
 

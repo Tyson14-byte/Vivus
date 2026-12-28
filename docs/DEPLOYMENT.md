@@ -323,6 +323,7 @@ Vercel notes:
 - Static pages are prerendered at build time with the production origin, so canonicals, `og:url`, `robots.txt` and `sitemap.xml` point at `https://vivus-psi.vercel.app`. If you attach a custom domain, set `NEXT_PUBLIC_SITE_URL` to it and redeploy.
 - Vercel's static edge responses carry an `access-control-allow-origin: *` header added by the platform for public prerendered files; no app code sets CORS headers, API/function responses do not carry it, and cross-origin `POST` to `/api/*` is rejected with `403 CROSS_ORIGIN`.
 - To wire up continuous deployment from GitHub, import `https://github.com/Tyson14-byte/Vivus` in the Vercel dashboard (framework preset Next.js, Node 24.x) and copy the four environment variables above.
+- **Deployment Protection (why Vercel may ask for a login):** the project has Vercel's default Standard Protection (`ssoProtection.deploymentType: "all_except_custom_domains"`, password protection off). The production alias `https://vivus-psi.vercel.app` is public by design; immutable deployment URLs such as `https://vivus-<hash>-ember-3b25.vercel.app` redirect to Vercel SSO (`vercel.com/sso-api`, “Protected by Vercel Authentication”) for team members only. The site's own login is `/admin` (email + password + TOTP). Do not switch protection to “All Deployments” or add password protection on production unless the site is meant to be private — it would block families from reaching the public pages.
 
 Live smoke on 28 Dec 2026 (`https://vivus-psi.vercel.app`):
 
@@ -358,6 +359,18 @@ Live smoke on 28 Dec 2026 (`https://vivus-tqpy.onrender.com`):
 - Live `POST /api/ai/structure` with a Hindi widow-pension story returned `fullName: "आशा देवी"`, `guardianName: "सुरेश"`, `age: 54` (JSON number), `district: "रोहतक"`, `pensionType: "विधवा पेंशन"`, `phone: "9812345678"`; live `POST /api/ai/ask` returned `grounded: true` with a published source.
 - Not exercised on Render: `/admin` login across a restart (ephemeral DB), a real browser walkthrough of `/case` against the live origin, cold-start latency after spin-down, Turnstile/GA/GSC (not configured).
 
-### 12.3 Still missing on both platforms
+### 12.3 Update deployed 28 Dec 2026 (commit `cef04e5`)
+
+Vercel was redeployed with `npx vercel@latest deploy --prod --yes`; Render was redeployed from the dashboard (**Manual Deploy → Deploy latest commit**, since the API-created service has auto-deploy off and the temporary API key was revoked). The live service built commit `cef04e54566e9da149d09ff4b4d48d2501ff2bff` with the existing environment variables.
+
+What changed and was re-verified live on **both** origins:
+
+- **Two root layouts:** `src/app/(hi)/` renders `<html lang="hi">` and `src/app/(en)/` renders `<html lang="en">`; the raw HTML of `/en`, `/en/kaise-kam-karta-hai`, `/en/suraksha`, `/en/madad`, `/en/privacy` and `/en/case` now carries `lang="en"` (and Hindi routes `lang="hi"`). Unmatched URLs are rendered by `src/app/global-not-found.tsx` with HTTP `404`; `/en/...` misses switch to English (`lang`, heading, header/footer and tab title) after hydration because the server cannot know the unmatched path. `experimental.globalNotFound: true` in `next.config.ts`.
+- **`/admin` loads without a console error:** `GET /api/admin/session` answers `200 {"ok":true,"authenticated":false}` when logged out (no data, no session, no CSRF token); `/api/admin/messages` and other protected endpoints still answer `401`. Logged-out `/admin` now shows the login form with **zero console errors** on both origins.
+- **Accessibility (axe-core):** 0 violations on all 15 pages (13 routes + Hindi and English 404) at 1366px and at 390px with reduced motion, both locally and on both live origins. Fixes: scroll-highlight resting dim raised to 65 % ink (≈4.9:1), feature-card numbers `/85`, language-toggle and text-size `aria-label`s include the visible long/short/percent text (WCAG 2.5.3).
+- **Live audit:** all 12 public pages + `/admin` + 404 load with no console/page errors (only the expected browser resource log for the 404 document itself), no horizontal overflow at 360px/390px, no placeholder/error/`undefined`/`NaN` text, no localhost/example.com leakage, assets and internal links resolve, sitemap lists 12 URLs, `robots.txt` disallows `/admin` and `/api/`, `/admin` is `noindex, nofollow, nocache`, `/api/ai/status` all capabilities `true`, `/api/contact/token` `200`, cross-origin `POST /api/ai/structure` → `403`, and `.js.map` probes are not served (`403` on Vercel, `404` on Render).
+- **Tests:** 193 unit tests, ESLint, `tsc --noEmit` and 51 Playwright E2E tests pass on the production build locally. `npm audit --omit=dev` → 0 vulnerabilities.
+
+### 12.4 Still missing on both platforms
 
 Custom domain + DNS, Cloudflare Turnstile keys, `NEXT_PUBLIC_GA_ID`, `NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION`, `NEXT_PUBLIC_SUPPORT_EMAIL`, GitHub auto-deploy (Vercel), auto-deploy toggle (Render live service), persistent storage for the inbox/admin. Secrets live only in platform environment settings (Vercel production env, Render service env) and in the git-ignored local `.env.local`; none are committed.
