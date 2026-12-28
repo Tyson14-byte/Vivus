@@ -58,7 +58,7 @@ test.describe("language toggle on desktop", () => {
     const toggle = page.locator("[data-lang-switch]");
     await expect(toggle).toBeVisible();
     await expect(toggle).toHaveAttribute("href", "/en");
-    await expect(toggle).toHaveAttribute("aria-label", "English — अंग्रेज़ी में देखिए");
+    await expect(toggle).toHaveAttribute("aria-label", "EN English — अंग्रेज़ी में देखिए");
     await expect(toggle).toHaveAttribute("lang", "en");
     await expect(toggle.locator(".lang-switch-long")).toBeVisible();
     await expect(toggle.locator(".lang-switch-long")).toHaveText("English");
@@ -74,7 +74,7 @@ test.describe("language toggle on desktop", () => {
 
     // The toggle now offers Hindi and points back to the Hindi home page.
     await expect(toggle).toHaveAttribute("href", "/");
-    await expect(toggle).toHaveAttribute("aria-label", "हिंदी में देखिए");
+    await expect(toggle).toHaveAttribute("aria-label", "हिं हिंदी में देखिए");
     await expect(toggle).toHaveAttribute("lang", "hi");
     await expect(toggle.locator(".lang-switch-long")).toHaveText("हिंदी");
 
@@ -101,7 +101,7 @@ test.describe("language toggle on desktop", () => {
     await expect(page.locator("h1").first()).toContainText("Four steps, and you are in control");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await expect(toggle).toHaveAttribute("href", "/kaise-kam-karta-hai");
-    await expect(toggle).toHaveAttribute("aria-label", "हिंदी में देखिए");
+    await expect(toggle).toHaveAttribute("aria-label", "हिं हिंदी में देखिए");
 
     // Reload keeps the English page because the language is part of the URL.
     await page.reload();
@@ -114,7 +114,7 @@ test.describe("language toggle on desktop", () => {
     await expect(page.locator("h1").first()).toContainText("चार कदम");
     await expect(page.locator("html")).toHaveAttribute("lang", "hi");
     await expect(toggle).toHaveAttribute("href", "/en/kaise-kam-karta-hai");
-    await expect(toggle).toHaveAttribute("aria-label", "English — अंग्रेज़ी में देखिए");
+    await expect(toggle).toHaveAttribute("aria-label", "EN English — अंग्रेज़ी में देखिए");
 
     expect(errors, errors.join("\n")).toEqual([]);
   });
@@ -224,14 +224,14 @@ test.describe("language toggle on desktop", () => {
 
     // Text size control uses English labels and still persists.
     const sizeBtn = page.getByRole("button", {
-      name: "Larger text — make text larger. Currently 100 percent.",
+      name: "Larger text 100% — make text larger. Currently 100 percent.",
     });
     await expect(sizeBtn).toBeVisible();
     await sizeBtn.click();
     await expect(page.locator("html")).toHaveAttribute("data-textsize", "115");
     await expect(
       page.getByRole("button", {
-        name: "Larger text — make text larger. Currently 115 percent.",
+        name: "Larger text 115% — make text larger. Currently 115 percent.",
       }),
     ).toBeVisible();
 
@@ -278,7 +278,7 @@ test.describe("language toggle on desktop", () => {
     await expect(page).toHaveTitle("Page not found (404) | Vivus");
 
     const toggle = page.locator("[data-lang-switch]");
-    await expect(toggle).toHaveAttribute("aria-label", "हिंदी में देखिए");
+    await expect(toggle).toHaveAttribute("aria-label", "हिं हिंदी में देखिए");
     await expect(toggle).toHaveAttribute("href", "/");
 
     const home = page.locator(".notfound-actions").getByRole("link", { name: "Go to the home page" });
@@ -316,7 +316,7 @@ test.describe("language option on a 360px phone", () => {
     await toggle.click();
     await expect(page).toHaveURL(/\/en$/);
     await expect(page.locator("h1").first()).toContainText("The record can be wrong.");
-    await expect(toggle).toHaveAttribute("aria-label", "हिंदी में देखिए");
+    await expect(toggle).toHaveAttribute("aria-label", "हिं हिंदी में देखिए");
     await expect(toggle.locator(".lang-switch-short")).toHaveText("हिं");
 
     for (const entry of EN_PAGES) {

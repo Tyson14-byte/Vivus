@@ -2,10 +2,10 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { ArrowRight, Compass, Home, LifeBuoy, Phone } from "lucide-react";
 import { HELPLINES } from "@/lib/site";
 import { langFromPathname, localePath } from "@/lib/i18n";
+import { usePagePathname } from "./PagePathname";
 
 const COPY = {
   hi: {
@@ -34,13 +34,19 @@ const COPY = {
 
 /** Body of the 404 page. Header and footer come from the server shell. */
 export function NotFoundContent() {
-  const lang = langFromPathname(usePathname() || "/");
+  const lang = langFromPathname(usePagePathname());
   const t = COPY[lang];
 
-  // The root not-found metadata is Hindi-only; keep the tab title in step
-  // with the English 404 body.
+  // The global 404 metadata is Hindi-only (the server does not know the
+  // requested URL). Once the path resolves to /en/..., keep the tab title in
+  // step with the English body. Deferred to the next frame so it lands after
+  // React commits the server title.
   useEffect(() => {
-    if (lang === "en") document.title = "Page not found (404) | Vivus";
+    if (lang !== "en") return;
+    const id = window.requestAnimationFrame(() => {
+      document.title = "Page not found (404) | Vivus";
+    });
+    return () => window.cancelAnimationFrame(id);
   }, [lang]);
 
   return (

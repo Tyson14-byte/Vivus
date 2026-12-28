@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { Mail, Phone } from "lucide-react";
 import { Brand } from "./Brand";
+import { usePagePathname } from "./PagePathname";
 import { CookiePreferencesButton } from "./CookiePreferencesButton";
 import {
   EMERGENCY_NUMBER,
@@ -84,7 +84,7 @@ const COPY = {
 } as const;
 
 export function SiteFooterContent({ year }: { year: number }) {
-  const pathname = usePathname() || "/";
+  const pathname = usePagePathname();
   const lang = langFromPathname(pathname);
   const copy = COPY[lang];
   const helplines = lang === "en" ? HELPLINES_EN : HELPLINES;

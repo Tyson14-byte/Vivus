@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Cookie } from "lucide-react";
 import { GA_ID } from "@/lib/site";
 import { langFromPathname, localePath } from "@/lib/i18n";
+import { usePagePathname } from "./PagePathname";
 
 const STORAGE_KEY = "vivus.cookieConsent.v1";
 
@@ -38,7 +38,7 @@ const COPY = {
 } as const;
 
 export function CookieNotice() {
-  const pathname = usePathname() || "/";
+  const pathname = usePagePathname();
   const [visible, setVisible] = useState(false);
   const analyticsAvailable = Boolean(GA_ID);
   const isAdmin = pathname.startsWith("/admin");

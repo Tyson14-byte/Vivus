@@ -1,5 +1,5 @@
-import { HomeContent, SITE_DESCRIPTION_EN } from "@/components/pages/HomeContent";
-import { pageMetadata } from "@/lib/site";
+import { HomeContent } from "@/components/pages/HomeContent";
+import { pageMetadata, SITE_DESCRIPTION_EN } from "@/lib/site";
 
 export const metadata = pageMetadata({
   title: "Vivus — The record can be wrong. You are not.",

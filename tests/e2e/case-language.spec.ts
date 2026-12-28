@@ -91,7 +91,7 @@ test.describe("English case app (/en/case) on desktop", () => {
     const toggle = page.locator("[data-lang-switch]:visible");
     await expect(toggle).toBeVisible();
     await expect(toggle).toHaveAttribute("href", "/case");
-    await expect(toggle).toHaveAttribute("aria-label", "हिंदी में देखिए");
+    await expect(toggle).toHaveAttribute("aria-label", "हिं हिंदी में देखिए");
     const headerText = (await page.locator(".site-header:visible").innerText()).replace("हिंदी", "").replace("हिं", "");
     expect(headerText).not.toMatch(DEVANAGARI);
     expect(await page.locator("main:visible").innerText()).not.toMatch(DEVANAGARI);

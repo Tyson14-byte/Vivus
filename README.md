@@ -48,7 +48,7 @@ The case lives in the visitor’s browser (`localStorage`, key `vivus.case.v1`);
 - **The case app is bilingual too:** at `/en/case` the interface, validation messages, sample case, voice/read-aloud language (`en-IN`), dates, the generated application letter (including its read-aloud script), the printable A4 letter/guide, family slip, wallet cards and the `.ics` reminder file are all English. The stored case (`vivus.case.v1`) is language-neutral and shared: a case started in one language opens in the other with its data intact, and pension schemes are stored as canonical keys with labels localized at display time. The `.ics` filenames and 10:00 IST / 60-minute-alert schedule are identical in both languages.
 - **Not translated (by design):** `/admin` remains Hindi-only. Server API responses (for example `/api/contact` validation errors, and the AI endpoints’ error strings) are Hindi-only on the wire; the English contact form and case app map error codes locally to English in the browser and never show raw server error text. Voice clips are sent to Sarvam with `language_code: "en-IN"` when the English case app uses server STT/TTS. Approved testimonials are shown exactly as the person wrote them (so a Hindi quote can appear on the English home page), and the OG image artwork is Hindi.
 - **How it works:** there is no i18n library or client language provider. `src/lib/i18n.ts` holds `Lang = "hi" | "en"`, `langFromPathname`, `localePath(lang, path)` and `alternateLocalePath`. Each route is a thin wrapper around a bilingual content component in `src/components/pages/` (for example `<HomeContent lang="en" />`) or the case app (`<CaseApp lang="en" />`); shared chrome derives the language from `usePathname()`. Case copy lives in `src/lib/case/copy.ts` (`CASE_COPY[lang]`), with Hindi strings kept byte-for-byte as the original. No new `localStorage` key is used.
-- **`<html lang>` caveat:** the root layout renders `<html lang="hi">` so that the Hindi home page stays statically prerendered. On `/en` routes the page content is wrapped in `lang="en"` server-side and `<HtmlLang />` sets `document.documentElement.lang` to `en` after hydration; the tab title for the English 404 is likewise set client-side.
+- **`<html lang>` is server-rendered:** the app uses two root layouts — Hindi under `src/app/(hi)/` (`<html lang="hi">`) and English under `src/app/(en)/` (`<html lang="en">`) — so every Hindi and English page ships the correct `lang` in the server HTML. Unmatched URLs are rendered by `src/app/global-not-found.tsx` (HTTP 404, Hindi server HTML); for an `/en/...` miss the chrome, `lang` and tab title switch to English after hydration because the server does not know the unmatched path. The language toggle is a full page load across the two root layouts.
 
 ---
 
@@ -229,19 +229,20 @@ npm run check             # lint + typecheck + unit tests + build
 ```
 src/
   app/
-    (site)/            Public Hindi pages (default): /, /kaise-kam-karta-hai, /suraksha, /madad, /privacy
-      en/              English pages: /en, /en/kaise-kam-karta-hai, /en/suraksha, /en/madad, /en/privacy
-    case/              /case — Hindi case app shell (Hindi-only route wrapper)
-    en/case/           /en/case — English case app shell (same components, lang="en")
-    admin/             /admin — noindex dashboard shell (Hindi-only)
+    (hi)/              Root layout with <html lang="hi">; Hindi pages: /, /kaise-kam-karta-hai, /suraksha,
+                       /madad, /privacy, /case, /admin (noindex, Hindi-only); error.tsx
+    (en)/              Root layout with <html lang="en">; English pages: /en, /en/kaise-kam-karta-hai,
+                       /en/suraksha, /en/madad, /en/privacy, /en/case; error.tsx
+    global-not-found.tsx  Custom 404 (HTTP 404) for unmatched URLs; switches to English on /en/... misses
     api/               Route handlers: contact, testimonials, ai (status, dictate, transcribe, speak,
                        structure, document, decide, translate, ask), voice/tool, admin
-    not-found.tsx, error.tsx, robots.ts, sitemap.ts, layout.tsx
+    robots.ts, sitemap.ts
   components/
     pages/             Bilingual page bodies: HomeContent, HowItWorksContent, SafetyContent,
                        HelpContent, PrivacyContent (each takes lang: "hi" | "en")
-    site/              Header (with language toggle), footer, brand, HtmlLang, skip link,
-                       cookie notice, analytics, JSON-LD, FAQ, NotFoundContent, PageHero,
+    site/              Header (with language toggle), footer, brand, RootDocument, PagePathname,
+                       HtmlLang, skip link, cookie notice, analytics, JSON-LD, FAQ,
+                       NotFoundContent, PageError, PageHero,
                        SahayakPanel (grounded Q&A / static fallback)
     home/              Hero art, testimonials section
     showcase/          Motion showcase: HeroTiles (Three.js), BlurSwap/HeroTicker (Motion),

@@ -1,13 +1,12 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { COOKIE_OPEN_EVENT } from "./CookieNotice";
 import { langFromPathname } from "@/lib/i18n";
+import { usePagePathname } from "./PagePathname";
 
 /** Footer control to re-open the cookie notice and change the analytics choice. */
 export function CookiePreferencesButton() {
-  const pathname = usePathname() || "/";
-  const lang = langFromPathname(pathname);
+  const lang = langFromPathname(usePagePathname());
   return (
     <button
       type="button"

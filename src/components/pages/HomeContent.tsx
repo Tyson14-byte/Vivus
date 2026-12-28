@@ -31,6 +31,7 @@ import { localePath, type Lang } from "@/lib/i18n";
 import {
   LAST_REVIEWED_ISO,
   SITE_DESCRIPTION,
+  SITE_DESCRIPTION_EN,
   SITE_TAGLINE,
   SITE_URL,
 } from "@/lib/site";
@@ -732,7 +733,4 @@ export function HomeContent({ lang }: { lang: Lang }) {
   );
 }
 
-/** English site description + tagline, exported for metadata elsewhere. */
-export const SITE_DESCRIPTION_EN =
-  "Pension stopped? Record wrongly marked as ‘deceased’? Vivus listens to you and prepares an application for the office, a list of papers and a record until the pension restarts — in plain language.";
 export const SITE_TAGLINE_EN = "The record can be wrong. You are not.";

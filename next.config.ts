@@ -51,6 +51,11 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  // Two root layouts: Hindi (`(hi)`, <html lang="hi">) and English (`(en)`,
+  // <html lang="en">). Unmatched URLs are rendered by app/global-not-found.tsx.
+  experimental: {
+    globalNotFound: true,
+  },
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
   reactStrictMode: true,

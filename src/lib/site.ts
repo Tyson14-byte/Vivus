@@ -3,6 +3,8 @@ import type { Metadata } from "next";
 export const SITE_NAME = "Vivus";
 export const SITE_DESCRIPTION =
   "पेंशन रुक गई? रिकॉर्ड में गलत 'मृत' दर्ज है? Vivus आपकी बात सुनकर कार्यालय के लिए आवेदन, काग़ज़ों की सूची और पेंशन बहाल होने तक का हिसाब — सब आसान हिंदी में तैयार करता है।";
+export const SITE_DESCRIPTION_EN =
+  "Pension stopped? Record wrongly marked as ‘deceased’? Vivus listens to you and prepares an application for the office, a list of papers and a record until the pension restarts — in plain language.";
 export const SITE_TAGLINE = "रीकॉर्ड गलत हो सकता है। आप नहीं।";
 export const LAST_REVIEWED = "24 दिसंबर 2026";
 export const LAST_REVIEWED_EN = "24 December 2026";

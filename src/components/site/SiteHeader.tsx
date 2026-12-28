@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowRight, Languages, Menu, Phone, Type, X } from "lucide-react";
 import { Brand } from "./Brand";
+import { usePagePathname } from "./PagePathname";
 import { HELPLINES } from "@/lib/site";
 import { alternateLocalePath, langFromPathname, localePath, type Lang } from "@/lib/i18n";
 
@@ -23,7 +23,7 @@ const COPY = {
     mobileNavAria: "मोबाइल मेन्यू",
     textSizeLabel: "बड़ा अक्षर",
     textSizeAria: (size: number) =>
-      `बड़ा अक्षर — अक्षरों का आकार बड़ा कीजिए। अभी ${size} प्रतिशत है।`,
+      `बड़ा अक्षर ${size}% — अक्षरों का आकार बड़ा कीजिए। अभी ${size} प्रतिशत है।`,
     textSizeAnnounce: (size: number) => `अक्षरों का आकार अब ${size} प्रतिशत है।`,
     startCase: "केस शुरू कीजिए",
     help: "मदद",
@@ -31,7 +31,7 @@ const COPY = {
     menuOpen: "मेन्यू बंद कीजिए",
     menuClose: "मेन्यू खोलिए",
     helplineSmall: "सरकारी हेल्पलाइन",
-    langAria: "English — अंग्रेज़ी में देखिए",
+    langAria: "EN English — अंग्रेज़ी में देखिए",
     langShort: "EN",
     langLong: "English",
   },
@@ -40,7 +40,7 @@ const COPY = {
     mobileNavAria: "Mobile menu",
     textSizeLabel: "Larger text",
     textSizeAria: (size: number) =>
-      `Larger text — make text larger. Currently ${size} percent.`,
+      `Larger text ${size}% — make text larger. Currently ${size} percent.`,
     textSizeAnnounce: (size: number) => `Text size is now ${size} percent.`,
     startCase: "Start your case",
     help: "Help",
@@ -48,7 +48,7 @@ const COPY = {
     menuOpen: "Close menu",
     menuClose: "Open menu",
     helplineSmall: "Government helpline",
-    langAria: "हिंदी में देखिए",
+    langAria: "हिं हिंदी में देखिए",
     langShort: "हिं",
     langLong: "हिंदी",
   },
@@ -65,7 +65,7 @@ export function SiteHeader({
 }: {
   variant?: "site" | "app" | "admin";
 }) {
-  const pathname = usePathname() || "/";
+  const pathname = usePagePathname();
   const lang: Lang = variant === "site" || variant === "app" ? langFromPathname(pathname) : "hi";
   const copy = COPY[lang];
   const switchHref = alternateLocalePath(pathname);
@@ -172,7 +172,7 @@ export function SiteHeader({
             aria-label={copy.textSizeAria(textSize)}
           >
             <Type size={19} aria-hidden="true" />
-            <span className="textsize-label">{copy.textSizeLabel}</span>
+            <span className="textsize-label">{copy.textSizeLabel}</span>{" "}
             <span className="textsize-value" aria-hidden="true">
               {textSize}%
             </span>
